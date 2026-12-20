@@ -89,9 +89,7 @@ RunPipeline <- function(ingestionTable){
   tryCatch(
     expr = tar_voila_start(),
     error = function(voilaError){
-      cli_warn(
-        message = "O pipeline segue sem o Voilà: {conditionMessage(voilaError)}"
-      )
+      cli_warn("O pipeline segue sem o Voilà: {conditionMessage(voilaError)}")
     }
   )
 
