@@ -9,7 +9,11 @@
 #' Usado pela `ValidateTableStageOracle()`, executado no servidor Quack, pois lê e grava o
 #' catálogo `dk`.
 #'
-#' Tag: `tag_table_name`.
+#' @param tag_table_name Nome da tabela oficial no Oracle, sem schema. Prefixo de
+#'   `<tabela>_EXCEPTION` e `<tabela>_FINDING`.
+#'
+#' @references
+#' Nenhuma referência verificável identificada.
 #'
 #' @md
 #'

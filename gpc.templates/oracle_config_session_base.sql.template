@@ -2,11 +2,11 @@
 #' @title Perfil base da sessão Oracle (CONFIG_SESSION_OLAP_BASE)
 #'
 #' @description
-#' Cria a procedure `CONFIG_SESSION_OLAP_BASE`, perfil OLAP comum a todas as sessões: otimizador
-#' voltado a throughput, workareas automáticas, resultados exatos, Result Cache manual,
-#' travas de DDL, NLS fixo e paralelismo por hint. É chamado pelos perfis de gravação
-#' (`CONFIG_SESSION_OLAP_WRITE`) e de leitura volumosa (`CONFIG_SESSION_OLAP_READ`) e é, sozinho, o
-#' perfil das operações simples.
+#' Cria a procedure `CONFIG_SESSION_OLAP_BASE`, perfil OLAP comum a todas as
+#' sessões: otimizador voltado a throughput, workareas automáticas, resultados exatos,
+#' Result Cache manual, travas de DDL, NLS fixo e paralelismo por hint. É chamado pelos
+#' perfis de gravação (`CONFIG_SESSION_OLAP_WRITE`) e de leitura volumosa
+#' (`CONFIG_SESSION_OLAP_READ`) e é, sozinho, o perfil das operações simples.
 #'
 #' @details
 #' ### Instalação e uso
@@ -38,8 +38,8 @@
 #'   no mesmo bloco PL/SQL do comando.
 #' - NLS também é definido por variável de ambiente no cliente (`config_hpc_ORACLE.sh`);
 #'   aqui ele é reafirmado para não depender do ambiente.
-#' - `SQL_TRACE` e `ENABLE_DDL_LOGGING` ficaram de fora: sem privilégio de DBA, abortam o bloco
-#'   com `ORA-01031` (o `ENABLE_DDL_LOGGING` já é `FALSE` por padrão).
+#' - `SQL_TRACE` e `ENABLE_DDL_LOGGING` ficaram de fora: sem privilégio de DBA, abortam o
+#'   bloco com `ORA-01031` (o `ENABLE_DDL_LOGGING` já é `FALSE` por padrão).
 #'
 #' @references
 #' - Oracle Database 19c, SQL Language Reference, ALTER SESSION:

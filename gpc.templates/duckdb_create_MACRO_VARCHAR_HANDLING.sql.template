@@ -2,10 +2,11 @@
 #' @title Macro do tratamento de texto
 #'
 #' @description
-#' Cria, ou recria, no schema de trabalho a macro `VARCHAR_HANDLING`, que aplica a uma
-#' coluna de texto o tratamento aprovado, nesta ordem: `NA`, vazio e `""` viram nulo; U+FFFD
-#' vira espaço; acentuados ficam sem acento e `¹²³` vira `123`; maiúsculas; caracteres fora
-#' da lista aprovada viram espaço; espaços repetidos viram um e as pontas são aparadas.
+#' Cria, ou recria, no schema de trabalho a macro `VARCHAR_HANDLING`, que
+#' aplica a uma coluna de texto o tratamento aprovado, nesta ordem: `NA`, vazio e `""`
+#' viram nulo; U+FFFD vira espaço; acentuados ficam sem acento e `¹²³` vira `123`;
+#' maiúsculas; caracteres fora da lista aprovada viram espaço; espaços repetidos viram um
+#' e as pontas são aparadas.
 #'
 #' @details
 #' Usado pela `CreateWorkSchema()`, no início do pipeline, e chamado pela `CastDataType()`

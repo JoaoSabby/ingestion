@@ -11,7 +11,8 @@
 #' servidor como INSERT ... SELECT FROM scan_data_from_quack_client(...) e fica no
 #' arquivo; com ALL, o COMMIT seguinte sobrescreveria o perfil da carga.
 #'
-#' Tags: `tag_quack_catalog`, `tag_profiling_file`.
+#' @param tag_quack_catalog Catálogo do servidor Quack que executa o comando.
+#' @param tag_profiling_file Caminho do arquivo JSON do profiling no servidor.
 #'
 #' @references
 #' DuckDB 2.0, Profiling. https://duckdb.org/docs/2.0/dev/profiling

@@ -2,7 +2,14 @@
 #' @title Versão do DuckDB
 #'
 #' @description
-#' Lê a versão do DuckDB que executa as consultas. Sem tags.
+#' Lê a versão do DuckDB que executa as consultas.
+#'
+#' @details
+#' Template sem placeholders, lido como está por `TemplateRead()`.
+#'
+#' @references
+#' DuckDB. Utility Functions: version().
+#' https://duckdb.org/docs/stable/sql/functions/utility.html
 #'
 #' @md
 #'

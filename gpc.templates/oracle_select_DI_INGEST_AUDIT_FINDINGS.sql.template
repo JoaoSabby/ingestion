@@ -10,7 +10,8 @@
 #' do Ingestion Report. `raw_record` e `findings` vêm do JSON em `AUDIT_CONTENT`, no
 #' formato do contrato `contract_DI_INGEST_AUDIT_AUDIT_CONTENT.json`.
 #'
-#' Tags: `tag_data_referencia` e `tag_table_name`.
+#' @param tag_data_referencia Data de referência da carga, no formato `AAAA-MM-DD`.
+#' @param tag_table_name Nome da tabela oficial no Oracle, sem schema.
 #'
 #' @references
 #' Oracle Database SQL Language Reference 19c: JSON_TABLE.

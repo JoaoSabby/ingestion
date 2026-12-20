@@ -9,7 +9,8 @@
 #' `DropWorkTables()`, na Teardown. A conferência em `USER_TABLES` permite repetir o
 #' passo e tolera a _STAGE inexistente.
 #'
-#' Tag: `tag_table_name`.
+#' @param tag_table_name Nome da tabela oficial no Oracle, sem schema. Prefixo da
+#'   `<tabela>_STAGE`.
 #'
 #' @references
 #' Oracle Database SQL Language Reference 19c: DROP TABLE.

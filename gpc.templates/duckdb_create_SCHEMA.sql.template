@@ -8,7 +8,8 @@
 #' @details
 #' Usado pela `CreateWorkSchema()`, no início do pipeline.
 #'
-#' Tags: `tag_catalog` e `tag_schema`.
+#' @param tag_catalog Catálogo DuckDB onde o schema é criado.
+#' @param tag_schema Nome do schema de trabalho.
 #'
 #' @references
 #' DuckDB Foundation. CREATE SCHEMA Statement.

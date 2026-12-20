@@ -2,12 +2,16 @@
 #' @title Conferência do conteúdo pelo contrato
 #'
 #' @description
-#' Conta as linhas de uma tabela de trabalho cujo JSON não atende ao `payload_schema` do contrato do BLOB, lido do arquivo do contrato.
+#' Conta as linhas de uma tabela de trabalho cujo JSON não atende ao
+#' `payload_schema` do contrato do BLOB, lido do arquivo do contrato.
 #'
 #' @details
 #' Usado pela `PublishAudit()` e pela `PublishProfile()`.
 #'
-#' Tags: `tag_table_name` (tabela de trabalho qualificada), `tag_content_column` e `tag_contract_file`.
+#' @param tag_table_name Tabela de trabalho, qualificada com catálogo e schema.
+#' @param tag_content_column Coluna com o conteúdo JSON validado (`AUDIT_CONTENT` ou
+#'   `PROFILE_CONTENT`).
+#' @param tag_contract_file Caminho do arquivo do contrato JSON lido por `read_text()`.
 #'
 #' @references
 #' JSON Schema: Draft 2020-12. https://json-schema.org/draft/2020-12

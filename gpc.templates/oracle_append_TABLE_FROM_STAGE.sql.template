@@ -25,10 +25,17 @@
 #'
 #' Em qualquer erro, desfaz a inserção, devolve o selo anterior e repassa o erro.
 #'
-#' Tags: `tag_table_name`, `tag_data_referencia`, `tag_ingest_run_id`, `tag_manifest_id`,
-#' `tag_total_row_count`, `tag_valid_row_count`, `tag_rejected_row_count`,
-#' `tag_rejected_pct`, `tag_max_rejected_pct`, `tag_partition_name`, `tag_error_table` e
-#' `tag_column_names`.
+#' @param tag_table_name Nome da tabela oficial no Oracle, sem schema.
+#' @param tag_data_referencia Data de referência da carga, no formato `AAAA-MM-DD`.
+#' @param tag_ingest_run_id Identificador da execução da ingestão (`ID_DI_INGEST_RUN`).
+#' @param tag_total_row_count Total de linhas da entrega.
+#' @param tag_valid_row_count Linhas válidas da entrega.
+#' @param tag_rejected_row_count Linhas rejeitadas da entrega.
+#' @param tag_rejected_pct Percentual de linhas rejeitadas, para a mensagem de erro.
+#' @param tag_max_rejected_pct Percentual máximo de rejeição aceito.
+#' @param tag_partition_name Partição de destino da carga.
+#' @param tag_error_table Tabela `ERR$` do DML Error Logging.
+#' @param tag_column_names Colunas da carga, separadas por vírgula.
 #'
 #' @references
 #' Oracle (2024). Database SQL Language Reference 19c: INSERT (error_logging_clause).

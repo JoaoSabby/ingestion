@@ -7,7 +7,8 @@
 #' @details
 #' Usado pela `ExtractSourceDataFile()` (arquivo igual) e pela `DropWorkTables()`.
 #'
-#' Tags: `tag_catalog` e `tag_schema`.
+#' @param tag_catalog Catálogo DuckDB que contém o schema.
+#' @param tag_schema Nome do schema de trabalho removido com `CASCADE`.
 #'
 #' @references
 #' DuckDB Foundation. DROP Statement. https://duckdb.org/docs/sql/statements/drop

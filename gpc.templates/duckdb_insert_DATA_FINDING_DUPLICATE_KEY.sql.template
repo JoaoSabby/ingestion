@@ -2,12 +2,18 @@
 #' @title Apontamento de chave repetida
 #'
 #' @description
-#' Acrescenta à tabela de apontamentos todas as linhas sem outro apontamento que repetem a chave única da tabela, com a chave como valor observado.
+#' Acrescenta à tabela de apontamentos todas as linhas sem outro apontamento
+#' que repetem a chave única da tabela, com a chave como valor observado.
 #'
 #' @details
 #' Usado pela `ValidateTableBatch()`.
 #'
-#' Tags: `tag_table_name`, `tag_key_columns` e `tag_key_text`.
+#' @param tag_table_name Nome da tabela oficial no Oracle, sem schema. Prefixo de
+#'   `<tabela>_TYPE` e `<tabela>_FINDING`.
+#' @param tag_key_columns Colunas da chave única, separadas por vírgula, usadas no
+#'   `PARTITION BY`.
+#' @param tag_key_text Expressão que concatena os valores da chave em texto, montada por
+#'   `ValidateTableBatch()`.
 #'
 #' @references
 #' Nenhuma referência verificável identificada.

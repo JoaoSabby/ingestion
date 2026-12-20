@@ -8,8 +8,10 @@
 #' @details
 #' Usado pela `Publish_DI_INGEST_RUN()`.
 #'
-#' Tags: `tag_data_referencia` (AAAA-MM-DD), `tag_ingest_run_id`, `tag_source_kind` e
-#' `tag_run_reason`.
+#' @param tag_data_referencia Data de referência da carga, no formato `AAAA-MM-DD`.
+#' @param tag_ingest_run_id Identificador da execução da ingestão (`ID_DI_INGEST_RUN`).
+#' @param tag_source_kind Origem da execução, informada por `Publish_DI_INGEST_RUN()`.
+#' @param tag_run_reason Motivo da execução, informado por `Publish_DI_INGEST_RUN()`.
 #'
 #' @references
 #' Davis, K.; Peabody, B.; Leach, P. (2024). RFC 9562: Universally Unique IDentifiers

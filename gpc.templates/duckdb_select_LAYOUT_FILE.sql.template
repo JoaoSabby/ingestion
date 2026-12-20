@@ -36,8 +36,8 @@
 #' sexto antes da conversão (`%n` devolveria `TIMESTAMP_NS`, limitado aos anos 1677 a
 #' 2262).
 #'
-#' Tags: `tag_layout_file_path` (caminho do layout extraído) e `tag_line_delimiter`
-#' (caractere 31).
+#' @param tag_layout_file_path Caminho do arquivo de layout extraído.
+#' @param tag_line_delimiter Delimitador de linha (caractere 31).
 #'
 #' @references
 #' DuckDB. CSV Import. \url{https://duckdb.org/docs/stable/data/csv/overview}

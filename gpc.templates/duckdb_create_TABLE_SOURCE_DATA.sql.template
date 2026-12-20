@@ -2,12 +2,21 @@
 #' @title Leitura do TXT de dados
 #'
 #' @description
-#' Lê o TXT linha a linha, numera cada linha física na ordem do arquivo e separa os campos pelo delimitador, todos como texto, em `dk.INGESTION.<TABELA>_SOURCE`.
+#' Lê o TXT linha a linha, numera cada linha física na ordem do arquivo e
+#' separa os campos pelo delimitador, todos como texto, em `dk.INGESTION.<TABELA>_SOURCE`.
 #'
 #' @details
 #' Usado pela `LoadSourceData()`.
 #'
-#' Tags: `tag_table_name`, `tag_txt_file_path`, `tag_line_delimiter`, `tag_field_delimiter`, `tag_max_line_size`, `tag_buffer_size` e `tag_source_expressions`.
+#' @param tag_table_name Nome da tabela oficial no Oracle, sem schema. Prefixo da tabela
+#'   `INGESTION.<tabela>_SOURCE`.
+#' @param tag_txt_file_path Caminho absoluto do arquivo texto extraído.
+#' @param tag_line_delimiter Delimitador de linha usado na leitura do arquivo.
+#' @param tag_field_delimiter Delimitador de campo usado em `string_split()`.
+#' @param tag_max_line_size Tamanho máximo de linha, em bytes, aceito na leitura.
+#' @param tag_buffer_size Tamanho do buffer de leitura, em bytes.
+#' @param tag_source_expressions Expressões que extraem cada campo da linha, montadas por
+#'   `LoadSourceData()`.
 #'
 #' @references
 #' DuckDB Foundation. CSV Import. https://duckdb.org/docs/stable/data/csv/overview

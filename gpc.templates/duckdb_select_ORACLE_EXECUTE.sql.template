@@ -8,7 +8,8 @@
 #' @details
 #' Usado pela `DuckdbOracleExecute()`, que escapa as aspas simples do comando.
 #'
-#' Tag: `tag_query_literal`.
+#' @param tag_query_literal Comando Oracle com as aspas simples duplicadas, enviado por
+#'   `oracle_execute()`.
 #'
 #' @references
 #' Nenhuma referência verificável identificada.

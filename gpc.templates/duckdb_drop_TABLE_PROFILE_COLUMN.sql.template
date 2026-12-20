@@ -7,7 +7,8 @@
 #' @details
 #' Usado pela `PublishProfile()`.
 #'
-#' Tags: `tag_table_name`.
+#' @param tag_table_name Nome da tabela oficial no Oracle, sem schema. Prefixo da tabela
+#'   `main.<tabela>_PROFILE_COLUMN` removida.
 #'
 #' @references
 #' DuckDB Foundation. DROP Statement. https://duckdb.org/docs/stable/sql/statements/drop

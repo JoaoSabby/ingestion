@@ -9,7 +9,9 @@
 #' Usado pela `CreateManifest()` quando a partição do mês já foi carregada por uma
 #' execução anterior (APPEND). A evidência da carga anterior fica preservada.
 #'
-#' Tags: `tag_data_referencia`, `tag_table_name` e `tag_ingest_run_id`.
+#' @param tag_data_referencia Data de referência da carga, no formato `AAAA-MM-DD`.
+#' @param tag_table_name Nome da tabela oficial no Oracle, sem schema.
+#' @param tag_ingest_run_id Identificador da execução da ingestão (`ID_DI_INGEST_RUN`).
 #'
 #' @references
 #' Nenhuma referência verificável identificada.

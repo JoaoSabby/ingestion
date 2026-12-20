@@ -2,12 +2,15 @@
 #' @title Conteúdo da auditoria
 #'
 #' @description
-#' Monta, em `dk.INGESTION.<TABELA>_AUDIT`, uma linha por linha do arquivo com apontamento, com o JSON do contrato: `raw_record` (linha do TXT como lida) e `findings` (`finding_id` de 1 a n, `rule`, `column_name` e `observed_value`).
+#' Monta, em `dk.INGESTION.<TABELA>_AUDIT`, uma linha por linha do arquivo
+#' com apontamento, com o JSON do contrato: `raw_record` (linha do TXT como lida) e
+#' `findings` (`finding_id` de 1 a n, `rule`, `column_name` e `observed_value`).
 #'
 #' @details
 #' Usado pela `PublishAudit()`.
 #'
-#' Tags: `tag_table_name`.
+#' @param tag_table_name Nome da tabela oficial no Oracle, sem schema. Prefixo das tabelas
+#'   de trabalho `<tabela>_FINDING` e `<tabela>_AUDIT`.
 #'
 #' @references
 #' Bray, T. (2017). RFC 8259: The JavaScript Object Notation (JSON) Data Interchange Format. https://www.rfc-editor.org/rfc/rfc8259

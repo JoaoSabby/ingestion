@@ -9,7 +9,10 @@
 #' Usado pela `ExtractSourceDataFile()` no modo MERGE, quando o TXT é igual ao da última
 #' entrega concluída: nada é carregado.
 #'
-#' Tags: `tag_data_referencia`, `tag_table_name` e `tag_last_manifest_id`.
+#' @param tag_data_referencia Data de referência da carga, no formato `AAAA-MM-DD`.
+#' @param tag_table_name Nome da tabela oficial no Oracle, sem schema.
+#' @param tag_last_manifest_id Identificador do último manifesto do mesmo arquivo, de onde
+#'   vêm os dados copiados.
 #'
 #' @references
 #' Nenhuma referência verificável identificada.

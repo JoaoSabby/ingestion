@@ -7,13 +7,16 @@
 #' direct path pela conexão `ora_bulk` do formato `ORADUCK`.
 #'
 #' @details
-#' Usado pela `CopyTableStageOracle()`, depois da criação da _STAGE vazia. A seleção roda
-#' no servidor Quack pela função `quack_query_by_name()`: o Quack recusa, no cliente, consulta que lê
-#' o `dk` duas vezes.
+#' Usado pela `CopyTableStageOracle()`, depois da criação da _STAGE vazia. A
+#' seleção roda no servidor Quack pela função `quack_query_by_name()`: o Quack recusa, no
+#' cliente, consulta que lê o `dk` duas vezes.
 #'
-#' Tags: `tag_oracle_schema` (`Sys.getenv("ORACLE_DB_NAME")`, exigido pelo destino do
-#' `COPY`), `tag_table_name` e `tag_column_names` (lista de colunas da cópia, com
-#' `LINE_NUMBER`).
+#' @param tag_oracle_schema Schema Oracle de destino do `COPY`
+#'   (`Sys.getenv("ORACLE_DB_NAME")`).
+#' @param tag_table_name Nome da tabela oficial no Oracle, sem schema. Lê
+#'   `INGESTION.<tabela>_TYPE` e grava em `<tabela>_STAGE`.
+#' @param tag_column_names Lista de colunas da cópia, com `LINE_NUMBER`, separadas por
+#'   vírgula.
 #'
 #' @references
 #' DuckDB Foundation. COPY Statement. https://duckdb.org/docs/sql/statements/copy

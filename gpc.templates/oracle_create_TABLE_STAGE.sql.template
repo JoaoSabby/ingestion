@@ -8,7 +8,10 @@
 #' @details
 #' Bloco PL/SQL usado pela `CopyTableStageOracle()`.
 #'
-#' Tags: `tag_table_name` e `tag_column_definitions`.
+#' @param tag_table_name Nome da tabela oficial no Oracle, sem schema. Prefixo da
+#'   `<tabela>_STAGE`.
+#' @param tag_column_definitions Colunas tipadas da `_STAGE` (`CAST(NULL AS <tipo>) AS
+#'   <coluna>`), montadas por `CopyTableStageOracle()`.
 #'
 #' @references
 #' Oracle (2024). Database SQL Language Reference 19c: CREATE TABLE (AS subquery).

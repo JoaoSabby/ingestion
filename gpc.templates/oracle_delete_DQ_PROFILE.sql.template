@@ -2,12 +2,14 @@
 #' @title Remoção do perfil do mês da tabela
 #'
 #' @description
-#' Apaga o perfil da tabela no mês, colunas e tabela mãe, gravado por uma execução anterior.
+#' Apaga o perfil da tabela no mês, colunas e tabela mãe, gravado por uma
+#' execução anterior.
 #'
 #' @details
 #' Usado pela `PublishProfile()`.
 #'
-#' Tags: `tag_data_referencia` e `tag_table_name`.
+#' @param tag_data_referencia Data de referência da carga, no formato `AAAA-MM-DD`.
+#' @param tag_table_name Nome da tabela oficial no Oracle, sem schema.
 #'
 #' @references
 #' Nenhuma referência verificável identificada.

@@ -9,8 +9,13 @@
 #' Usado pela `ExtractSourceDataFile()`. Os textos chegam com as aspas simples já
 #' escapadas.
 #'
-#' Tags: `tag_data_referencia`, `tag_table_name`, `tag_source_zip`, `tag_zip_sha256`,
-#' `tag_source_file`, `tag_file_sha256` e `tag_file_size_bytes`.
+#' @param tag_data_referencia Data de referência da carga, no formato `AAAA-MM-DD`.
+#' @param tag_table_name Nome da tabela oficial no Oracle, sem schema.
+#' @param tag_source_zip Nome do arquivo ZIP recebido.
+#' @param tag_zip_sha256 SHA-256 do arquivo ZIP.
+#' @param tag_source_file Nome do arquivo texto extraído do ZIP.
+#' @param tag_file_sha256 SHA-256 do arquivo texto.
+#' @param tag_file_size_bytes Tamanho do arquivo texto, em bytes.
 #'
 #' @references
 #' NIST (2015). FIPS PUB 180-4: Secure Hash Standard (SHS).

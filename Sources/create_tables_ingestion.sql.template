@@ -2,15 +2,12 @@
 #' @title Recriação das tabelas de controle da ingestão no Oracle
 #'
 #' @description
-#' Apaga, sem passar pela lixeira, as tabelas de controle da ingestão no schema da conexão e as
-#' cria de novo com os scripts de criação de `Sources`, para
+#' Apaga, sem passar pela lixeira, as tabelas de controle da ingestão no
+#' schema da conexão e as cria de novo com os scripts de criação de `Sources`, para
 #' alinhar o banco à versão atual das DDL.
 #'
 #' @details
 #' Script de instalação, executado no SQL*Plus ou no SQLcl fora do pipeline. A tag
-#' `tag_path_sources` recebe a pasta `Sources` do projeto, onde ficam os scripts
-#' `oracle_create_*.sql`.
-#'
 #' 1. Interrompe no primeiro erro (`WHENEVER SQLERROR EXIT FAILURE`).
 #' 1. Apaga as tabelas com `DROP TABLE ... PURGE`, das filhas para as pais:
 #'    `DQ_PROFILE_COLUMN`, `DQ_PROFILE_TABLE`, `DI_INGEST_AUDIT`, `DI_INGEST_MANIFEST`,
@@ -24,6 +21,9 @@
 #' `DI_INGEST_MAPPING` e o histórico de execuções e manifestos. Os scripts de criação não
 #' recarregam dados: exporte o que for preciso antes de executar.
 #' :::
+#'
+#' @param tag_path_sources Pasta `Sources` do projeto, onde ficam os scripts
+#'   `oracle_create_*.sql` chamados por `@`.
 #'
 #' @references
 #' Oracle (2025). Database SQL Language Reference 19c: DROP TABLE.

@@ -9,7 +9,8 @@
 #' `CopyTableStageOracle()`: a contagem precisa ser igual à das linhas sem apontamento da
 #' tabela de trabalho.
 #'
-#' Tag: `tag_table_name`.
+#' @param tag_table_name Nome da tabela oficial no Oracle, sem schema. Prefixo da
+#'   `<tabela>_STAGE`.
 #'
 #' @references
 #' Nenhuma referência verificável identificada.

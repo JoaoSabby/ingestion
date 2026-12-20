@@ -10,7 +10,8 @@
 #' não interrompe: a constraint fica desabilitada e as linhas ficam na tabela de
 #' exceções, exclusiva do processo.
 #'
-#' Tag: `tag_table_name`.
+#' @param tag_table_name Nome da tabela oficial no Oracle, sem schema. Prefixo da
+#'   `<tabela>_STAGE`.
 #'
 #' @references
 #' Oracle (2024). Database SQL Language Reference 19c: constraint (exceptions_clause).

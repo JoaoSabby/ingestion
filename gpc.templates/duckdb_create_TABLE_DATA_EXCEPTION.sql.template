@@ -2,12 +2,17 @@
 #' @title Apontamentos das exceções da _STAGE
 #'
 #' @description
-#' Lê no Oracle as linhas da `_STAGE` reprovadas pelas constraints, ligadas pelo ROWID ao `LINE_NUMBER`, em `dk.INGESTION.<TABELA>_EXCEPTION`, com a regra da constraint.
+#' Lê no Oracle as linhas da `_STAGE` reprovadas pelas constraints, ligadas
+#' pelo ROWID ao `LINE_NUMBER`, em `dk.INGESTION.<TABELA>_EXCEPTION`, com a regra da
+#' constraint.
 #'
 #' @details
 #' Usado pela `ValidateTableStageOracle()`.
 #'
-#' Tags: `tag_table_name` e `tag_constraint_rules`.
+#' @param tag_table_name Nome da tabela oficial no Oracle, sem schema. Prefixo de
+#'   `<tabela>_STAGE` e `<tabela>_EXCEPTION`.
+#' @param tag_constraint_rules Regras das restrições do contrato traduzidas em expressões
+#'   SQL, montadas por `ValidateTableStageOracle()`.
 #'
 #' @references
 #' Oracle Database 19c SQL Language Reference: constraint, exceptions_clause. https://docs.oracle.com/en/database/oracle/oracle-database/19/sqlrf/constraint.html

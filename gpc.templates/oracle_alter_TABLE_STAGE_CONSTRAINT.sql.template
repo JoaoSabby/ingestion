@@ -8,7 +8,10 @@
 #' @details
 #' Usado pela `CopyTableStageOracle()`.
 #'
-#' Tags: `tag_table_name` e `tag_constraint_definitions`.
+#' @param tag_table_name Nome da tabela oficial no Oracle, sem schema. Prefixo da
+#'   `<tabela>_STAGE`.
+#' @param tag_constraint_definitions Definições das restrições do contrato, separadas por
+#'   vírgula, montadas por `CopyTableStageOracle()`.
 #'
 #' @references
 #' Oracle (2024). Database SQL Language Reference 19c: ALTER TABLE e constraint.

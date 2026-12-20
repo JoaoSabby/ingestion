@@ -8,7 +8,8 @@
 #' Usado pela `PublishManifest()` na carga normal, depois do selo, das estatísticas e do
 #' perfil.
 #'
-#' Tags: `tag_data_referencia` e `tag_table_name`.
+#' @param tag_data_referencia Data de referência da carga, no formato `AAAA-MM-DD`.
+#' @param tag_table_name Nome da tabela oficial no Oracle, sem schema.
 #'
 #' @references
 #' Nenhuma referência verificável identificada.

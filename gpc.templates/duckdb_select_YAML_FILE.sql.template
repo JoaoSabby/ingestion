@@ -9,7 +9,7 @@
 #' Usado pela `ReadYamlFile()`, que carrega a extensão e escapa as aspas simples do
 #' caminho.
 #'
-#' Tag: `tag_yaml_file_path` (caminho absoluto).
+#' @param tag_yaml_file_path Caminho absoluto do arquivo YAML.
 #'
 #' @references
 #' DuckDB yaml extension. https://duckdb.org/community_extensions/extensions/yaml.html

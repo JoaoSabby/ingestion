@@ -8,7 +8,7 @@
 #' Usado pela `LoadSourceData()` e pela `LoadSourceLayout()`: a ordem do arquivo é a
 #' base da numeração das linhas; a opção volta a `FALSE` ao fim da leitura.
 #'
-#' Tag: `tag_preserve_insertion_order` (`TRUE` ou `FALSE`).
+#' @param tag_preserve_insertion_order `TRUE` ou `FALSE`.
 #'
 #' @references
 #' DuckDB Foundation. Configuration: preserve_insertion_order.

@@ -8,7 +8,7 @@
 #' @details
 #' Usado pela `LoggerPipelineStart()`. O DuckDB sobrescreve o arquivo a cada comando.
 #'
-#' Tag: `tag_profiling_file`.
+#' @param tag_profiling_file Caminho do arquivo JSON do profiling do cliente.
 #'
 #' @references
 #' DuckDB 2.0, Profiling. https://duckdb.org/docs/2.0/dev/profiling

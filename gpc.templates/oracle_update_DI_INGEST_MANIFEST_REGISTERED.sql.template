@@ -10,7 +10,9 @@
 #' A fase `REGISTERED` guarda só `LOADED_ROW_COUNT`, com as linhas da partição; as demais
 #' contagens ficam nulas (`CK_DI_INGEST_MANIFEST_INGEST_PHASE_ROW_COUNT`).
 #'
-#' Tags: `tag_data_referencia`, `tag_table_name` e `tag_loaded_row_count`.
+#' @param tag_data_referencia Data de referência da carga, no formato `AAAA-MM-DD`.
+#' @param tag_table_name Nome da tabela oficial no Oracle, sem schema.
+#' @param tag_loaded_row_count Linhas gravadas na tabela oficial.
 #'
 #' @references
 #' Nenhuma referência verificável identificada.
