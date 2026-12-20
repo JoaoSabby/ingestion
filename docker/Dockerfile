@@ -158,10 +158,11 @@ RUN ln -sfn "/opt/hpc/voila/v${VOILA_VERSION}" /opt/hpc/voila/latest \
 # Go do estagio voila, usado so para compilar o Voila do pacote voilatargets na instalacao
 COPY --from=voila /usr/local/go /usr/local/go
 
-# Pacote voilatargets, que liga cada pipeline ao Voila (agente e plano)
+# Pacote voilatargets, que liga cada pipeline ao Voila (agente e plano), fixado no commit e
+# baixado pelo arquivo do GitHub, sem a API, que limita requisicoes sem token
 RUN --mount=type=secret,id=ca_extra,required=false \
     if [ -s /run/secrets/ca_extra ]; then export CURL_CA_BUNDLE=/run/secrets/ca_extra SSL_CERT_FILE=/run/secrets/ca_extra; fi \
-    && PATH="/usr/local/go/bin:$PATH" Rscript -e 'remotes::install_github("JoaoSabby/voilatargets", upgrade = "never"); loadNamespace("voilatargets")' \
+    && PATH="/usr/local/go/bin:$PATH" Rscript -e 'remotes::install_url("https://github.com/JoaoSabby/voilatargets/archive/95f0b6800b3e2b91db431447b5783d8f061f2e1e.tar.gz", upgrade = "never"); loadNamespace("voilatargets")' \
     && rm -rf /tmp/downloaded_packages /tmp/Rtmp*
 
 # Quarto dos paineis, da release do GitHub conferida pelo SHA-256, na pasta da versao com o link latest
