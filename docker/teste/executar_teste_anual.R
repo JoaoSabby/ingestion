@@ -16,9 +16,9 @@
 #'
 #' ```
 #'
-#' 1. Esvazia a entrada e abre temporariamente o `zip_name_regex` aos lotes 3 a 5; a
-#'     configuração original volta mesmo quando o roteiro falha.
-#' 1. Para cada mês, grava os ZIPs `bdqv03`, `bdqv04` e `bdqv05` com as linhas de
+#' 1. Esvazia a entrada e, na `DI_INGEST_MAPPING`, suspende as tabelas do teste
+#'     integrado e qualifica as sete do teste anual, nos mesmos lotes 1 e 2.
+#' 1. Para cada mês, grava os ZIPs `bdqv01` e `bdqv02` com as linhas de
 #'     `docker/teste/dados_teste_anual.R` e roda a `IngestCurrent`, que liga o Voilà pelo
 #'     `voilatargets` em cada pipeline.
 #' 1. Confere no Voilà o estado final de cada tabela (`CheckVoilaProgress()`).
@@ -56,15 +56,27 @@ pathFailed <- "/soft/bdq/data/Entrada/teste_anual_falhas"
 unlink(list.files(pathInput, full.names = TRUE))
 dir.create(pathFailed, showWarnings = FALSE)
 
-# Configuracao original, com o limite de 2% que o teste exige
-configLines <- readLines("config.yaml")
+# O teste exige o limite de 2% da configuracao
+configLines <- readLines("/soft/bdq/link/ufrgs/gpc.ingestion/config.yaml")
 stopifnot(any(grepl("^max_rejected_pct: 2$", configLines)))
 
-# Grava os ZIPs do mes; as tabelas de cleanTables vao sem violacoes
+# So as sete tabelas do teste anual ficam qualificadas na ingestao
+DuckdbOracleExecute(paste(
+  "UPDATE DI_INGEST_MAPPING SET LIFECYCLE_STAGE = CASE",
+  "WHEN TABLE_CODE IN ('tstv05', 'tstv06', 'tstv07', 'tstv08', 'tstv09', 'tstv10', 'tstv11')",
+  "THEN 'QUALIFIED' ELSE 'SUSPENDED' END"
+))
+
+# Grava os ZIPs do mes; as tabelas de cleanTables vao sem violacoes e, quando ha alguma,
+# so os ZIPs delas sao regravados
 WriteAnnualZips <- function(monthNumber, cleanTables){
   dataReferencia <- ComposeExtractorDate(ComposeMonthStart(monthNumber))
+  zipNames <- unique(annualZips)
+  if(length(cleanTables) > 0L){
+    zipNames <- unique(annualZips[cleanTables])
+  }
   walk(
-    .x = unique(annualZips),
+    .x = zipNames,
     .f = function(zipName){
       zipTables <- names(annualZips)[annualZips == zipName]
       tableLines <- map(
@@ -197,19 +209,8 @@ RunAnnualMonth <- function(monthNumber){
   return(monthEvents)
 }
 
-## Roda o ano, mes a mes, com o padrao do nome do ZIP aberto aos lotes 3 a 5; a
-## configuracao original volta mesmo quando o roteiro falha
-
-annualEvents <- tryCatch(
-  expr = {
-    annualConfig <- configLines
-    annualConfig[str_detect(annualConfig, "^zip_name_regex:")] <-
-      "zip_name_regex: ^bdqv0([1-5])_([0-9]{4}(0[1-9]|1[0-2])01)\\.zip$"
-    writeLines(annualConfig, "config.yaml")
-    list_rbind(map(.x = 1:12, .f = RunAnnualMonth))
-  },
-  finally = writeLines(configLines, "config.yaml")
-)
+## Roda o ano, mes a mes
+annualEvents <- list_rbind(map(.x = 1:12, .f = RunAnnualMonth))
 
 ## Confere no Oracle as linhas, a auditoria e o tratamento de texto
 

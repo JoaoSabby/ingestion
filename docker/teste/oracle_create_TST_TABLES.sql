@@ -17,13 +17,13 @@
 #' | `TST_CANAL` | `tstv02` | 2 | `MERGE` | `VARCHAR2` em caracteres, duas linhas já carregadas |
 #' | `TST_BORDA` | `tstv03` | 1 | `MERGE` | bordas: `NUMBER(38,10)`, `TIMESTAMP(6)`, `VARCHAR2` em caracteres |
 #' | `TST_MOVIMENTO` | `tstv04` | 2 | `APPEND` | `NUMBER(p,s)`, `TIMESTAMP(6)`, `CHAR`, `DATE`; mil linhas ou mais por mês |
-#' | `TST_PARCELA` | `tstv05` | 3 | `APPEND` | teste anual; formato do extrator: códigos em texto, vírgula decimal com espaço antes |
-#' | `TST_SALDO_CONTA` | `tstv07` | 3 | `APPEND` | teste anual; saldo negativo permitido, limite não negativo |
-#' | `TST_TRANSACAO` | `tstv09` | 3 | `APPEND` | teste anual; `TIMESTAMP(6)`, `CHAR`, texto em caracteres |
-#' | `TST_GRUPO_GESTAO` | `tstv06` | 4 | `MERGE` | teste anual; `DATAHORA` do extrator |
-#' | `TST_AGENCIA` | `tstv08` | 4 | `MERGE` | teste anual; UF de domínio fechado |
-#' | `TST_PRODUTO` | `tstv10` | 4 | `MERGE` | teste anual; taxa `NUMBER(8,4)` entre 0 e 100 |
-#' | `TST_LANCAMENTO_DIARIO` | `tstv11` | 5 | `APPEND` | teste anual; layout sem `DATA_REFERENCIA`, que é coluna virtual com o mês da data diária |
+#' | `TST_PARCELA` | `tstv05` | 1 | `APPEND` | teste anual; formato do extrator: códigos em texto, vírgula decimal com espaço antes |
+#' | `TST_SALDO_CONTA` | `tstv07` | 1 | `APPEND` | teste anual; saldo negativo permitido, limite não negativo |
+#' | `TST_TRANSACAO` | `tstv09` | 1 | `APPEND` | teste anual; `TIMESTAMP(6)`, `CHAR`, texto em caracteres |
+#' | `TST_GRUPO_GESTAO` | `tstv06` | 2 | `MERGE` | teste anual; `DATAHORA` do extrator |
+#' | `TST_AGENCIA` | `tstv08` | 2 | `MERGE` | teste anual; UF de domínio fechado |
+#' | `TST_PRODUTO` | `tstv10` | 2 | `MERGE` | teste anual; taxa `NUMBER(8,4)` entre 0 e 100 |
+#' | `TST_LANCAMENTO_DIARIO` | `tstv11` | 1 | `APPEND` | teste anual; layout sem `DATA_REFERENCIA`, que é coluna virtual com o mês da data diária |
 #'
 #' Exclusivo do ambiente de teste.
 #'
@@ -157,8 +157,9 @@ CREATE TABLE BDQ.TST_COPY_DESTINO (
 TABLESPACE BDQ_001_DUUD;
 
 
--- Tabelas do teste anual (docker/teste/executar_teste_anual.R): APPEND no lote 3, MERGE no
--- lote 4 e, no lote 5, a tabela diaria cujo DATA_REFERENCIA e coluna virtual
+-- Tabelas do teste anual (docker/teste/executar_teste_anual.R): APPEND e a tabela diaria
+-- cujo DATA_REFERENCIA e coluna virtual no lote 1, MERGE no lote 2; entram como PLANNED e o
+-- teste anual as qualifica no lugar das tabelas do teste integrado
 
 -- Parcelas mensais, no formato do extrator: codigos em texto e valores com virgula
 CREATE TABLE BDQ.TST_PARCELA (
@@ -345,18 +346,18 @@ VALUES ('tstv03', 'TST_BORDA', 1, 'MERGE', 'QUALIFIED');
 INSERT INTO BDQ.DI_INGEST_MAPPING (TABLE_CODE, TABLE_NAME, BATCH_NUM, LOAD_MODE, LIFECYCLE_STAGE)
 VALUES ('tstv04', 'TST_MOVIMENTO', 2, 'APPEND', 'QUALIFIED');
 INSERT INTO BDQ.DI_INGEST_MAPPING (TABLE_CODE, TABLE_NAME, BATCH_NUM, LOAD_MODE, LIFECYCLE_STAGE)
-VALUES ('tstv05', 'TST_PARCELA', 3, 'APPEND', 'QUALIFIED');
+VALUES ('tstv05', 'TST_PARCELA', 1, 'APPEND', 'PLANNED');
 INSERT INTO BDQ.DI_INGEST_MAPPING (TABLE_CODE, TABLE_NAME, BATCH_NUM, LOAD_MODE, LIFECYCLE_STAGE)
-VALUES ('tstv07', 'TST_SALDO_CONTA', 3, 'APPEND', 'QUALIFIED');
+VALUES ('tstv07', 'TST_SALDO_CONTA', 1, 'APPEND', 'PLANNED');
 INSERT INTO BDQ.DI_INGEST_MAPPING (TABLE_CODE, TABLE_NAME, BATCH_NUM, LOAD_MODE, LIFECYCLE_STAGE)
-VALUES ('tstv09', 'TST_TRANSACAO', 3, 'APPEND', 'QUALIFIED');
+VALUES ('tstv09', 'TST_TRANSACAO', 1, 'APPEND', 'PLANNED');
 INSERT INTO BDQ.DI_INGEST_MAPPING (TABLE_CODE, TABLE_NAME, BATCH_NUM, LOAD_MODE, LIFECYCLE_STAGE)
-VALUES ('tstv06', 'TST_GRUPO_GESTAO', 4, 'MERGE', 'QUALIFIED');
+VALUES ('tstv06', 'TST_GRUPO_GESTAO', 2, 'MERGE', 'PLANNED');
 INSERT INTO BDQ.DI_INGEST_MAPPING (TABLE_CODE, TABLE_NAME, BATCH_NUM, LOAD_MODE, LIFECYCLE_STAGE)
-VALUES ('tstv08', 'TST_AGENCIA', 4, 'MERGE', 'QUALIFIED');
+VALUES ('tstv08', 'TST_AGENCIA', 2, 'MERGE', 'PLANNED');
 INSERT INTO BDQ.DI_INGEST_MAPPING (TABLE_CODE, TABLE_NAME, BATCH_NUM, LOAD_MODE, LIFECYCLE_STAGE)
-VALUES ('tstv10', 'TST_PRODUTO', 4, 'MERGE', 'QUALIFIED');
+VALUES ('tstv10', 'TST_PRODUTO', 2, 'MERGE', 'PLANNED');
 INSERT INTO BDQ.DI_INGEST_MAPPING (TABLE_CODE, TABLE_NAME, BATCH_NUM, LOAD_MODE, LIFECYCLE_STAGE)
-VALUES ('tstv11', 'TST_LANCAMENTO_DIARIO', 5, 'APPEND', 'QUALIFIED');
+VALUES ('tstv11', 'TST_LANCAMENTO_DIARIO', 1, 'APPEND', 'PLANNED');
 
 COMMIT;

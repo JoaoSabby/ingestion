@@ -110,13 +110,13 @@ annualTables <- c(
 
 # Lote (ZIP) de cada codigo
 annualZips <- c(
-  tstv05 = "bdqv03",
-  tstv07 = "bdqv03",
-  tstv09 = "bdqv03",
-  tstv06 = "bdqv04",
-  tstv08 = "bdqv04",
-  tstv10 = "bdqv04",
-  tstv11 = "bdqv05"
+  tstv05 = "bdqv01",
+  tstv07 = "bdqv01",
+  tstv09 = "bdqv01",
+  tstv06 = "bdqv02",
+  tstv08 = "bdqv02",
+  tstv10 = "bdqv02",
+  tstv11 = "bdqv01"
 )
 
 ## Formatos do extrator
