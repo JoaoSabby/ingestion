@@ -19,7 +19,7 @@ permissions:
 jobs:
   teste_docker:
     runs-on: ubuntu-latest
-    timeout-minutes: 120
+    timeout-minutes: 180
 
     steps:
       # Clona o repositorio
@@ -46,6 +46,10 @@ jobs:
           name: voila-telas
           path: ${{ runner.temp }}/voila_telas
           if-no-files-found: ignore
+
+      # Roda o ano de dados de sete tabelas, com sementes diferentes das do teste no WSL
+      - name: Executar teste anual
+        run: docker compose -f docker/compose.yaml exec -T -e TEST_SEED_OFFSET=500 ludu Rscript docker/teste/executar_teste_anual.R
 
       # Mede o tempo dos nos e dos blocos com TXTs de 1 e 5 milhoes de linhas, em APPEND e MERGE
       - name: Executar teste de volume

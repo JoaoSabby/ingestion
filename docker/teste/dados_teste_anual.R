@@ -23,6 +23,9 @@
 #' `TST_LANCAMENTO_DIARIO` não traz `DATA_REFERENCIA` no layout: no Oracle ela é
 #' coluna virtual com o mês da `DATA_MOVIMENTO`. Todos os dados são fictícios.
 #'
+#' A variável de ambiente `TEST_SEED_OFFSET` (padrão 0) desloca as sementes: o Docker do
+#' GitHub usa outro valor, e os valores das linhas mudam sem mudar o plano de violações.
+#'
 #' @references
 #' Nenhuma referência verificável identificada.
 #'
@@ -175,6 +178,9 @@ ComposeExtractorText <- function(textValue, monthNumber){
 
 ## Colunas de cada tabela no mes, em texto e na ordem do layout
 
+# Deslocamento das sementes: cada ambiente de teste gera valores proprios
+annualSeed <- as.integer(Sys.getenv("TEST_SEED_OFFSET", unset = "0"))
+
 # Primeiro dia do mes de 2026
 ComposeMonthStart <- function(monthNumber){
   monthStart <- make_date(year = 2026L, month = monthNumber, day = 1L)
@@ -183,7 +189,7 @@ ComposeMonthStart <- function(monthNumber){
 
 # Parcelas: 1.500 linhas por mes, 5.000 em dezembro
 ComposeParcelaColumns <- function(monthNumber){
-  set.seed(monthNumber * 1000L + 5L)
+  set.seed(monthNumber * 1000L + 5L + annualSeed)
   rowCount <- fifelse(
     test = (monthNumber == 12L),
     yes = 5000L,
@@ -209,7 +215,7 @@ ComposeParcelaColumns <- function(monthNumber){
 
 # Saldos: 800 contas por mes, saldo negativo permitido
 ComposeSaldoColumns <- function(monthNumber){
-  set.seed(monthNumber * 1000L + 7L)
+  set.seed(monthNumber * 1000L + 7L + annualSeed)
   rowCount <- 800L
   rowIds <- seq_len(rowCount)
   saldoColumns <- tibble(
@@ -234,7 +240,7 @@ ComposeSaldoColumns <- function(monthNumber){
 
 # Transacoes: 1.200 por mes, identificador unico no ano
 ComposeTransacaoColumns <- function(monthNumber){
-  set.seed(monthNumber * 1000L + 9L)
+  set.seed(monthNumber * 1000L + 9L + annualSeed)
   rowCount <- 1200L
   rowIds <- seq_len(rowCount)
   monthStart <- ComposeMonthStart(monthNumber)
@@ -277,7 +283,7 @@ ComposeGrupoColumns <- function(monthNumber){
     yes = 1L,
     no = monthNumber
   )
-  set.seed(sourceMonth * 1000L + 6L)
+  set.seed(sourceMonth * 1000L + 6L + annualSeed)
   rowCount <- 74L + 2L * (sourceMonth - 1L)
   rowIds <- seq_len(rowCount)
   grupoNames <- c("Cartas de crédito", "Câmbio importação", "Crédito rural", "Poupança",
@@ -300,7 +306,7 @@ ComposeGrupoColumns <- function(monthNumber){
 
 # Agencias: 80 no mes 1, mais 2 por mes
 ComposeAgenciaColumns <- function(monthNumber){
-  set.seed(monthNumber * 1000L + 8L)
+  set.seed(monthNumber * 1000L + 8L + annualSeed)
   rowCount <- 80L + 2L * (monthNumber - 1L)
   rowIds <- seq_len(rowCount)
   agenciaNames <- c("Centro", "São João", "Moinhos de Vento", "Petrópolis", "Menino Deus",
@@ -324,7 +330,7 @@ ComposeAgenciaColumns <- function(monthNumber){
 
 # Produtos: 60 no mes 1, mais 2 por mes
 ComposeProdutoColumns <- function(monthNumber){
-  set.seed(monthNumber * 1000L + 10L)
+  set.seed(monthNumber * 1000L + 10L + annualSeed)
   rowCount <- 60L + 2L * (monthNumber - 1L)
   rowIds <- seq_len(rowCount)
   produtoNames <- c("Crédito pessoal", "Financiamento", "Cheque especial", "Capital de giro",
@@ -352,7 +358,7 @@ ComposeProdutoColumns <- function(monthNumber){
 
 # Lancamentos diarios: 600 por mes, um dia do mes por linha, valor nunca zero
 ComposeLancamentoColumns <- function(monthNumber){
-  set.seed(monthNumber * 1000L + 11L)
+  set.seed(monthNumber * 1000L + 11L + annualSeed)
   rowCount <- 600L
   rowIds <- seq_len(rowCount)
   monthStart <- ComposeMonthStart(monthNumber)
