@@ -1,7 +1,7 @@
 # Configuracao do Voila no conteiner de teste
 
-# Pasta do historico, fora dos stores
-voila_historical_dir: /soft/bdq/data/ufrgs/gpc.ingestion/Dada/voila/historical
+# Pasta do historico, fora do path_store, que o preparar_teste.R esvazia
+voila_historical_dir: /soft/bdq/data/ufrgs/voila/historical
 
 # Pasta para log do voila
 voila_log_file: /soft/bdq/log/ufrgs/gpc.ingestion/voila

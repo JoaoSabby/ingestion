@@ -42,8 +42,13 @@ source("docker/teste/ComposeTestLayout.R")
 source("docker/teste/dados_teste.R")
 source("docker/teste/CheckVoilaProgress.R")
 
-# Configuracao original; os cenarios 1 a 6 rejeitam linhas de proposito e rodam sem limite
-configLines <- readLines("config.yaml")
+# Configuracao original, com o limite de 2% de volta quando uma execucao interrompida o
+# deixou em 100; os cenarios 1 a 6 rejeitam linhas de proposito e rodam sem limite
+configLines <- stri_replace_first_regex(
+  str = readLines("config.yaml"),
+  pattern = "^max_rejected_pct: 100$",
+  replacement = "max_rejected_pct: 2"
+)
 writeLines(
   stri_replace_first_regex(configLines, "^max_rejected_pct:.*$", "max_rejected_pct: 100"),
   "config.yaml"

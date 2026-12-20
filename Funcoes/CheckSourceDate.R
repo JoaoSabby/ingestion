@@ -11,7 +11,8 @@
 #' Confere todas as linhas da tabela tipada contra o mês da carga, por
 #' `duckdb_insert_DATA_FINDING_DATE.sql`, e acrescenta as divergências à tabela longa de
 #' apontamentos. A data que não converteu já foi apontada como `CONVERSION`. Quando o TXT
-#' não traz a coluna, nada é conferido (no APPEND a coluna entra com o mês da carga).
+#' não traz a coluna, nada é conferido (no APPEND a coluna entra com o mês da carga), salvo
+#' quando ela é virtual no Oracle: o mês de cada linha vem da coluna de origem.
 #'
 #' @section Flow Chart:
 #' `r flow_embed(flow_view(CheckSourceDate, code = FALSE), "CheckSourceDate")`
@@ -44,7 +45,8 @@ CheckSourceDate <- function(dataFinding, columnMapping){
   LoggerPipelineBlock("Aponta as linhas do TXT com mes diferente do mes da carga")
 
   # TXT com a coluna DATA_REFERENCIA
-  hasMonthColumn <- ("DATA_REFERENCIA" %in% columnMapping$COLUMN_NAME)
+  hasMonthColumn <- ("DATA_REFERENCIA" %in% columnMapping$COLUMN_NAME) ||
+    any(columnMapping$IS_MONTH_SOURCE)
 
   # Acrescenta as divergencias a tabela de apontamentos
   if(hasMonthColumn){

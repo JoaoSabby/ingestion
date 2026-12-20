@@ -46,7 +46,7 @@ mkdir -p "$(dirname "${DUCKDB_QK_DATABASE}")" "${DUCKDB_SPILL}"
 bash "${v_path_scripts}/duckdb_server_startup.sh"
 
 # Inicia o Voila, monitor do pipeline, como servico em segundo plano
-mkdir -p /soft/bdq/data/ufrgs/gpc.ingestion/Dada/voila
+mkdir -p /soft/bdq/data/ufrgs/voila/historical
 /opt/hpc/voila/latest/bin/voila start -config /opt/hpc/scripts/voila/voila.yaml || exit 1
 
 # Repassa a porta 8765 de todas as interfaces ao Voila no loopback, para a maquina hospedeira
