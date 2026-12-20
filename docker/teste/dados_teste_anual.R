@@ -456,26 +456,29 @@ ComposeAnnualLines <- function(tableCode, monthNumber, withViolations){
       withViolations
     )
 
-  # Troca o valor da coluna na linha
+  # Troca o valor da coluna na linha, uma violacao por vez
   fieldViolations <- filter(monthViolations, COLUMN != "LINHA")
-  for(violationIndex in seq_len(nrow(fieldViolations))){
-    tableColumns[[fieldViolations$COLUMN[violationIndex]]][fieldViolations$ROW[violationIndex]] <-
-      fieldViolations$VALUE[violationIndex]
-  }
+  tableColumns <- reduce(
+    .x = seq_len(nrow(fieldViolations)),
+    .f = function(violatedColumns, violationIndex){
+      violatedColumn <- fieldViolations$COLUMN[violationIndex]
+      violatedColumns[[violatedColumn]][fieldViolations$ROW[violationIndex]] <-
+        fieldViolations$VALUE[violationIndex]
+      violatedColumns
+    },
+    .init = tableColumns
+  )
 
   # Linhas do TXT
   tableLines <- do.call(paste, c(as.list(tableColumns), sep = ";"))
 
   # Linha com um campo a menos ou a mais
   lineViolations <- filter(monthViolations, COLUMN == "LINHA")
-  for(violationIndex in seq_len(nrow(lineViolations))){
-    lineRow <- lineViolations$ROW[violationIndex]
-    tableLines[lineRow] <- fifelse(
-      test = (lineViolations$VALUE[violationIndex] == "curta"),
-      yes = str_remove(tableLines[lineRow], ";[^;]*$"),
-      no = paste0(tableLines[lineRow], ";EXTRA")
-    )
-  }
+  tableLines[lineViolations$ROW] <- fifelse(
+    test = (lineViolations$VALUE == "curta"),
+    yes = str_remove(tableLines[lineViolations$ROW], ";[^;]*$"),
+    no = paste0(tableLines[lineViolations$ROW], ";EXTRA")
+  )
 
   # Retorna as linhas do TXT
   return(tableLines)

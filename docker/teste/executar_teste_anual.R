@@ -63,30 +63,43 @@ stopifnot(any(grepl("^max_rejected_pct: 2$", configLines)))
 # Grava os ZIPs do mes; as tabelas de cleanTables vao sem violacoes
 WriteAnnualZips <- function(monthNumber, cleanTables){
   dataReferencia <- ComposeExtractorDate(ComposeMonthStart(monthNumber))
-  for(zipName in unique(annualZips)){
-    zipTables <- names(annualZips)[annualZips == zipName]
-    zipFiles <- list()
-    for(tableCode in zipTables){
-      tableLines <- ComposeAnnualLines(
-        tableCode = tableCode,
-        monthNumber = monthNumber,
-        withViolations = !(tableCode %in% cleanTables)
+  walk(
+    .x = unique(annualZips),
+    .f = function(zipName){
+      zipTables <- names(annualZips)[annualZips == zipName]
+      tableLines <- map(
+        .x = zipTables,
+        .f = function(tableCode){
+          ComposeAnnualLines(
+            tableCode = tableCode,
+            monthNumber = monthNumber,
+            withViolations = !(tableCode %in% cleanTables)
+          )
+        }
       )
-      zipFiles[[paste0(tableCode, "_", dataReferencia, ".txt")]] <- tableLines
-      zipFiles[[paste0(tableCode, "_", dataReferencia, "_layout.txt")]] <- ComposeTestLayout(
-        layoutColumns = annualLayouts[[tableCode]],
-        txtLines = tableLines,
-        dataReferencia = dataReferencia
+      layoutLines <- map2(
+        .x = annualLayouts[zipTables],
+        .y = tableLines,
+        .f = function(layoutColumns, txtLines){
+          ComposeTestLayout(
+            layoutColumns = layoutColumns,
+            txtLines = txtLines,
+            dataReferencia = dataReferencia
+          )
+        }
+      )
+      WriteTestZip(
+        zipPath = file.path(pathInput, paste0(zipName, "_", dataReferencia, ".zip")),
+        zipFiles = c(
+          set_names(tableLines, paste0(zipTables, "_", dataReferencia, ".txt")),
+          set_names(layoutLines, paste0(zipTables, "_", dataReferencia, "_layout.txt"))
+        )
       )
     }
-    WriteTestZip(
-      zipPath = file.path(pathInput, paste0(zipName, "_", dataReferencia, ".zip")),
-      zipFiles = zipFiles
-    )
-  }
+  )
 }
 
-# Roda a IngestCurrent e devolve os codigos das tabelas que falharam com a mensagem
+# Roda a IngestCurrent e devolve os codigos das tabelas que falharam, com a mensagem
 RunAnnualIngest <- function(){
   ingestError <- tryCatch(
     expr = {
@@ -108,7 +121,7 @@ RunAnnualIngest <- function(){
   return(failedTables)
 }
 
-# Confere no Voila o estado de cada tabela da execucao; divergencia fica registrada
+# Confere no Voila o estado de cada tabela da execucao; devolve a divergencia, se houver
 CheckAnnualVoila <- function(tableCodes, failedTables){
   expectedStatus <- set_names(
     x = fifelse(
@@ -121,77 +134,79 @@ CheckAnnualVoila <- function(tableCodes, failedTables){
   voilaError <- tryCatch(
     expr = {
       CheckVoilaProgress(expectedStatus)
-      NULL
+      character()
     },
     error = function(caughtError) conditionMessage(caughtError)
   )
   return(voilaError)
 }
 
-## Roda o ano, mes a mes
+# Roda um mes e devolve as ocorrencias: falhas inesperadas, da tabela exploratoria e
+# divergencias do Voila
+RunAnnualMonth <- function(monthNumber){
+  message("\n#### Mês ", monthNumber, " de 2026")
 
-# Ocorrencias do ano: falhas inesperadas, falhas da tabela exploratoria e divergencias do Voila
-annualEvents <- tibble(MONTH = integer(), TABLE_CODE = character(), EVENT = character(),
-  MESSAGE = character())
+  # ZIPs do mes com as violacoes do plano e a carga
+  WriteAnnualZips(monthNumber = monthNumber, cleanTables = character())
+  failedTables <- RunAnnualIngest()
+  voilaErrors <- CheckAnnualVoila(tableCodes = names(annualTables), failedTables = failedTables)
 
-tryCatch(
+  # Tabelas que deveriam passar do limite neste mes
+  expectedFailures <- annualFailures$TABLE_CODE[annualFailures$MONTH == monthNumber]
+  missedFailures <- setdiff(expectedFailures, failedTables)
+
+  # Falha esperada: ZIP regravado sem as violacoes e nova carga so do que falhou
+  retryTables <- intersect(expectedFailures, failedTables)
+  if(length(retryTables) > 0L){
+    message("Falha esperada em ", paste(annualTables[retryTables], collapse = ", "),
+      "; nova carga sem as violações.")
+    WriteAnnualZips(monthNumber = monthNumber, cleanTables = retryTables)
+    rerunTables <- as.character(failedTables)
+    failedTables <- RunAnnualIngest()
+    voilaErrors <- c(
+      voilaErrors,
+      CheckAnnualVoila(tableCodes = rerunTables, failedTables = failedTables)
+    )
+  }
+
+  # ZIPs que sobraram na entrada saem para o mes seguinte rodar
+  file.rename(
+    from = list.files(pathInput, full.names = TRUE),
+    to = file.path(pathFailed, list.files(pathInput))
+  )
+
+  # Ocorrencias do mes; falha que sobrou e exploratoria so na TST_LANCAMENTO_DIARIO
+  monthEvents <- bind_rows(
+    tibble(MONTH = monthNumber, TABLE_CODE = NA_character_, EVENT = "VOILA",
+      MESSAGE = voilaErrors),
+    tibble(MONTH = monthNumber, TABLE_CODE = missedFailures, EVENT = "INESPERADO",
+      MESSAGE = "Deveria passar do limite de 2% e foi carregada."),
+    tibble(
+      MONTH = monthNumber,
+      TABLE_CODE = as.character(failedTables),
+      EVENT = fifelse(
+        test = (as.character(failedTables) == "tstv11"),
+        yes = "EXPLORATORIA",
+        no = "INESPERADO"
+      ),
+      MESSAGE = attr(failedTables, "message") %||% character()
+    )
+  )
+
+  # Retorna as ocorrencias do mes
+  return(monthEvents)
+}
+
+## Roda o ano, mes a mes, com o padrao do nome do ZIP aberto aos lotes 3 a 5; a
+## configuracao original volta mesmo quando o roteiro falha
+
+annualEvents <- tryCatch(
   expr = {
-    # Abre o padrao do nome do ZIP aos lotes 3 a 5
     annualConfig <- configLines
     annualConfig[str_detect(annualConfig, "^zip_name_regex:")] <-
       "zip_name_regex: ^bdqv0([1-5])_([0-9]{4}(0[1-9]|1[0-2])01)\\.zip$"
     writeLines(annualConfig, "config.yaml")
-    for(monthNumber in 1:12){
-      message("\n#### Mês ", monthNumber, " de 2026")
-
-      # ZIPs do mes com as violacoes do plano e a carga
-      WriteAnnualZips(monthNumber = monthNumber, cleanTables = character())
-      failedTables <- RunAnnualIngest()
-      voilaError <- CheckAnnualVoila(names(annualTables), failedTables)
-      if(!is.null(voilaError)){
-        annualEvents <- add_row(annualEvents, MONTH = monthNumber, TABLE_CODE = NA_character_,
-          EVENT = "VOILA", MESSAGE = voilaError)
-      }
-
-      # Tabelas que deveriam passar do limite neste mes
-      expectedFailures <- annualFailures$TABLE_CODE[annualFailures$MONTH == monthNumber]
-      for(tableCode in setdiff(expectedFailures, failedTables)){
-        annualEvents <- add_row(annualEvents, MONTH = monthNumber, TABLE_CODE = tableCode,
-          EVENT = "INESPERADO", MESSAGE = "Deveria passar do limite de 2% e foi carregada.")
-      }
-
-      # Falha esperada: ZIP regravado sem as violacoes e nova carga so do que falhou
-      retryTables <- intersect(expectedFailures, failedTables)
-      if(length(retryTables) > 0L){
-        message("Falha esperada em ", paste(annualTables[retryTables], collapse = ", "),
-          "; nova carga sem as violações.")
-        WriteAnnualZips(monthNumber = monthNumber, cleanTables = retryTables)
-        rerunTables <- failedTables
-        failedTables <- RunAnnualIngest()
-        voilaError <- CheckAnnualVoila(as.character(rerunTables), failedTables)
-        if(!is.null(voilaError)){
-          annualEvents <- add_row(annualEvents, MONTH = monthNumber, TABLE_CODE = NA_character_,
-            EVENT = "VOILA", MESSAGE = voilaError)
-        }
-      }
-
-      # Falhas que sobraram: a exploratoria so registra, as demais sao inesperadas
-      for(tableCode in failedTables){
-        annualEvents <- add_row(annualEvents, MONTH = monthNumber, TABLE_CODE = tableCode,
-          EVENT = fifelse(
-            test = (tableCode == "tstv11"),
-            yes = "EXPLORATORIA",
-            no = "INESPERADO"
-          ),
-          MESSAGE = attr(failedTables, "message"))
-      }
-
-      # ZIPs que sobraram na entrada saem para o mes seguinte rodar
-      file.rename(
-        from = list.files(pathInput, full.names = TRUE),
-        to = file.path(pathFailed, list.files(pathInput))
-      )
-    }
+    list_rbind(map(.x = 1:12, .f = RunAnnualMonth))
   },
   finally = writeLines(configLines, "config.yaml")
 )
