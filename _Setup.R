@@ -38,8 +38,8 @@ p_load(
   DBI, ROracle, dbplyr,
   duckdb,
   snakecase, redux,
-  logger, autometric, filelock,
-  crew, targets, tarchetypes,
+  logger, filelock,
+  crew, targets, tarchetypes, voilatargets,
   install = FALSE,
   update = FALSE
 )

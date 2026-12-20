@@ -85,13 +85,13 @@ O `_targets.R` carrega o `_Setup.R` e define as opções: todos os pacotes carre
 A `BuildPipeline()` junta as sete fases, cada uma com o seu `BuildPipeline<Fase>()` (um `tar_plan()` de nós `nome = Funcao(arg = target)`, sem lógica), e envolve cada nó com dois hooks:
 
 - `HookBeforeOperation()`: antes de cada nó, no worker, resolve os conflitos de nomes, limpa o cache do catálogo Quack (`DuckdbClearCache()`) e configura o logger.
-- `HookOuterOperation()`: com `pipeline_concluded`, o nó devolve `tibble(PIPELINE_CONCLUDED = TRUE)` sem rodar; nó listado em `pipeline_skipped_steps` devolve `tibble(PIPELINE_SKIPPED = TRUE)`; os demais rodam dentro de `LoggerPipelineError()` e `LoggerPipelineTelemetry()`.
+- `HookOuterOperation()`: com `pipeline_concluded`, o nó devolve `tibble(PIPELINE_CONCLUDED = TRUE)` sem rodar; nó listado em `pipeline_skipped_steps` devolve `tibble(PIPELINE_SKIPPED = TRUE)`; os demais rodam dentro de `LoggerPipelineError()`.
 
 Todo nó devolve um tibble com as chaves `TABLE_CODE` e `DATA_REFERENCIA` mais as colunas que a sua função acrescenta.
 
 | Fase | Nós (alvo = função) | O que faz |
 | --- | --- | --- |
-| 01 Setup | `pipelinePlan = PublishMonitorPlan`, `sourceZip = CheckSourceZip`, `targetTable = CheckTableOracle`, `loadedPartition = CheckLoadedPartitionOracle`, `workSchema = CreateWorkSchema`, `ingestManifest = CreateManifest` | Plano do monitor do pipeline, conferência do ZIP e da tabela de destino, detecção do mês já carregado, schema de trabalho `dk.INGESTION` com a macro `VARCHAR_HANDLING` e manifesto em `STARTED`. |
+| 01 Setup | `sourceZip = CheckSourceZip`, `targetTable = CheckTableOracle`, `loadedPartition = CheckLoadedPartitionOracle`, `workSchema = CreateWorkSchema`, `ingestManifest = CreateManifest` | Conferência do ZIP e da tabela de destino, detecção do mês já carregado, schema de trabalho `dk.INGESTION` com a macro `VARCHAR_HANDLING` e manifesto em `STARTED`. |
 | 02 Acquisition | `sourceZipHash = CheckSourceZipHash`, `sourceDataFile = ExtractSourceDataFile`, `sourceLayoutFile = ExtractSourceLayoutFile`, `sourceLayout = LoadSourceLayout` | SHA-256 do ZIP, extração do TXT e do layout para `<store>/extracted_txt` (manifesto em `EXTRACTED`) e leitura validada do layout. |
 | 03 Contract | `tableStructure = ReadTableStructureOracle`, `columnMapping = ComposeColumnMapping`, `uniqueKey = ComposeUniqueKey` | Colunas, `CHECK` e annotations da tabela oficial, mapeamento campo a campo do layout para o Oracle e chave única da carga. |
 | 04 Staging | `sourceData = LoadSourceData`, `dataType = CastDataType` | Leitura do TXT no DuckDB (`<TABELA>_SOURCE`, com o número da linha física) e conversão para os tipos da carga, com o tratamento do texto (`<TABELA>_TYPE`). |

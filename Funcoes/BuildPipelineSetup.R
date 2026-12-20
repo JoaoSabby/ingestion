@@ -7,10 +7,9 @@
 #' Monta, com `tar_plan()`, os nós da fase Setup do pipeline de uma tabela em um mês.
 #'
 #' @details
-#' Abre a carga da tabela no mês: grava o plano do monitor, confere o ZIP, a tabela de
-#' destino e a partição já carregada, cria o schema de trabalho e abre o manifesto. Nós:
-#' `pipelinePlan`, `sourceZip`, `targetTable`, `loadedPartition`, `workSchema` e
-#' `ingestManifest`.
+#' Abre a carga da tabela no mês: confere o ZIP, a tabela de destino e a partição já
+#' carregada, cria o schema de trabalho e abre o manifesto. Nós: `sourceZip`,
+#' `targetTable`, `loadedPartition`, `workSchema` e `ingestManifest`.
 #'
 #' A função não tem lógica: cada nó é escrito como `nome = Funcao(argumento = target)`,
 #' e os comentários `## <Etapa>: <descricao>` dão a etapa lida pela
@@ -41,11 +40,6 @@ BuildPipelineSetup <- function(){
 
   ## Monta os targets da fase Setup
   pipelineSetup <- tar_plan(
-
-    ## Planning: plano do monitor
-
-    # Grava no store o plano do monitor: carga, servicos, fontes e passos com dependencias
-    pipelinePlan = PublishMonitorPlan(),
 
     ## Checking: ZIP, tabela de destino e particao ja carregada
 

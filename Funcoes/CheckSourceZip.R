@@ -4,7 +4,7 @@
 #' CheckSourceZip()
 #'
 #' @description
-#' Segundo nó da fase Setup, depois da \code{\link{PublishMonitorPlan}}. Confere que o
+#' Primeiro nó da fase Setup. Confere que o
 #' ZIP da tabela no mês existe e que contém o arquivo de dados e o arquivo de layout da
 #' tabela, e devolve a descrição da carga.
 #'

@@ -13,6 +13,9 @@
 #' retirada da lista em \code{\link{IngestCurrent}}. O store anterior é apagado por
 #' \code{tar_destroy()}, pois toda execução começa do zero; a pasta \code{logger} do
 #' store é criada por \code{\link{DirCreate}}, que interrompe quando não consegue;
+#' o Voilà é ligado pelo \code{voilatargets}: \code{tar_voila_config_set()} com o store, os
+#' logs, a telemetria, a execução, a tabela e as fases lidas pela
+#' \code{\link{ReadPipelineSteps}}, e \code{tar_voila_start()}, em que falha do servidor ou do agente só vira mensagem;
 #' \code{pipeline_concluded} recebe \code{FALSE}, \code{pipeline_skipped_steps} recebe \code{""}; a tabela é
 #' gravada em \code{ConfigSet("pipeline_ingestion_table")}, lida pelos nós em outros processos; e o
 #' \code{tar_make()} roda com \code{use_crew = TRUE}, o script de caminho completo e a
@@ -59,6 +62,31 @@ RunPipeline <- function(ingestionTable){
 
   # Criacao dos stores e subpasta logger
   DirCreate(file.path(ingestionTable$STORE_PIPELINE, "logger"))
+
+  ## Liga o pipeline ao Voila: plano dos targets, servidor e agente que acompanha o tar_make
+
+  # Passos do pipeline com a fase de cada um
+  pipelineSteps <- ReadPipelineSteps()
+
+  # Caminhos que o agente le, a execucao, a tabela e os passos de cada fase
+  tar_voila_config_set(
+    tar_voila_targets_store = ingestionTable$STORE_PIPELINE,
+    tar_voila_targets_crew_log_dir = file.path(ingestionTable$STORE_PIPELINE, "logger", "crew"),
+    tar_voila_logger_file = file.path(ingestionTable$STORE_PIPELINE, "logger", "pipeline.log"),
+    tar_voila_autometric_dir = file.path(ingestionTable$STORE_PIPELINE, "telemetry"),
+    tar_voila_run_id = ConfigGet("ingest_run_id"),
+    tar_voila_pipeline_name = ingestionTable$TABLE_CODE,
+    phases = split(
+      x = pipelineSteps$STEP,
+      f = factor(
+        x = pipelineSteps$PHASE,
+        levels = unique(pipelineSteps$PHASE)
+      )
+    )
+  )
+
+  # Sobe o agente; falha do Voila vira mensagem e o pipeline segue
+  tar_voila_start()
 
   ## Marca o pipeline como nao concluido; a extracao marca a conclusao quando o arquivo e igual ao da ultima entrega
   ConfigSet(
