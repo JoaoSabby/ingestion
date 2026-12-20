@@ -307,8 +307,9 @@ mergeRows <- DuckdbOracleQuery(paste(
 ))
 print(mergeRows, row.names = FALSE)
 
-# Ocorrencias do ano
+# Ocorrencias do ano, com a mensagem inteira de cada uma
 print(annualEvents, n = Inf)
+walk(.x = annualEvents$MESSAGE, .f = message)
 message("ZIPs que sobraram de falhas: ", pathFailed)
 
 # Devolve o estagio de cada tabela, como estava antes do teste
