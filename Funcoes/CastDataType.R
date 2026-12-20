@@ -26,8 +26,7 @@
 #' O valor que não converte fica nulo. Na mesma leitura, sobre o valor já tipado, a coluna
 #' `LINE_FINDINGS` guarda os apontamentos de conversão e de codificação da linha, que a
 #' \code{\link{DetectDataFinding}} desdobra sem refazer a conversão. No
-#' APPEND, quando o TXT não traz `DATA_REFERENCIA`, a coluna entra com o mês da carga ou,
-#' quando ela é virtual no Oracle (`IS_MONTH_SOURCE`), com o mês da coluna de origem. A
+#' APPEND, quando o TXT não traz `DATA_REFERENCIA`, a coluna entra com o mês da carga. A
 #' tabela é materializada, e não uma view, para que as etapas seguintes não refaçam a
 #' conversão.
 #'
@@ -169,23 +168,11 @@ CastDataType <- function(sourceData, columnMapping){
   isMonthColumn <- (sourceData$LOAD_MODE == "APPEND") &&
     !("DATA_REFERENCIA" %in% columnMapping$COLUMN_NAME)
 
-  # Valor da coluna DATA_REFERENCIA: o mes da carga
-  monthExpression <- paste0("DATE '", sourceData$DATA_REFERENCIA, "'")
-
-  # Mes de cada linha pela coluna de origem, quando a DATA_REFERENCIA do Oracle e virtual
-  if(any(columnMapping$IS_MONTH_SOURCE)){
-    monthExpression <- paste0(
-      "CAST(date_trunc('month', ",
-      typeQuoted[columnMapping$IS_MONTH_SOURCE],
-      ") AS DATE)"
-    )
-  }
-
-  # Coluna DATE do mes, no APPEND quando o TXT nao a traz
+  # Coluna DATE com o mes da carga, no APPEND quando o TXT nao a traz
   if(isMonthColumn){
     outputExpressions <- c(
       outputExpressions,
-      paste0(monthExpression, " AS DATA_REFERENCIA")
+      paste0("DATE '", sourceData$DATA_REFERENCIA, "' AS DATA_REFERENCIA")
     )
   }
 
