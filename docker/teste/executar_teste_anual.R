@@ -26,7 +26,8 @@
 #'     violações e roda de novo: só a tabela que falhou é reprocessada.
 #' 1. Falha inesperada fica registrada, o ZIP que sobrou sai da entrada e o ano segue.
 #' 1. Ao fim, confere no Oracle as linhas de cada mês, a auditoria e o tratamento de
-#'     texto, imprime o resumo e para com erro se alguma conferência falhou.
+#'     texto, imprime o resumo, devolve o estágio de cada tabela na `DI_INGEST_MAPPING` e
+#'     para com erro se alguma conferência falhou.
 #'
 #' A `TST_LANCAMENTO_DIARIO` é exploratória: o layout não traz `DATA_REFERENCIA`,
 #' que no Oracle é coluna virtual. O resultado dela aparece no resumo, sem conferência.
@@ -59,6 +60,9 @@ dir.create(pathFailed, showWarnings = FALSE)
 # O teste exige o limite de 2% da configuracao
 configLines <- readLines("/soft/bdq/link/ufrgs/gpc.ingestion/config.yaml")
 stopifnot(any(grepl("^max_rejected_pct: 2$", configLines)))
+
+# Estagio de cada tabela antes do teste, devolvido no fim para os testes seguintes
+mappingStages <- DuckdbOracleQuery("SELECT TABLE_CODE, LIFECYCLE_STAGE FROM DI_INGEST_MAPPING")
 
 # So as sete tabelas do teste anual ficam qualificadas na ingestao
 DuckdbOracleExecute(paste(
@@ -306,6 +310,19 @@ print(mergeRows, row.names = FALSE)
 # Ocorrencias do ano
 print(annualEvents, n = Inf)
 message("ZIPs que sobraram de falhas: ", pathFailed)
+
+# Devolve o estagio de cada tabela, como estava antes do teste
+DuckdbOracleExecute(paste(
+  "UPDATE DI_INGEST_MAPPING SET LIFECYCLE_STAGE = CASE TABLE_CODE",
+  stri_flatten(
+    str = paste0(
+      "WHEN '", mappingStages$TABLE_CODE,
+      "' THEN '", mappingStages$LIFECYCLE_STAGE, "'"
+    ),
+    collapse = " "
+  ),
+  "END"
+))
 
 ## Para com erro se alguma conferencia falhou
 stopifnot(
