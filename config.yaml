@@ -63,13 +63,3 @@ enum_max_distinct: 50
 # Cores das series dos graficos, em ordem fixa
 report_palette: ["#257de0", "#f47230", "#00b894", "#f2a600", "#ee7fac", "#008a17", "#6a4ce2", "#ec4647", "#9c6b30"]
 
-## Plano do pipeline lido pelo monitor (Voila), o mesmo voila_pipeline_plan_file do voila.yaml
-# Cada tabela sobrescreve o arquivo ao iniciar
-voila_pipeline_plan_file: /soft/bdq/data/ufrgs/gpc.ingestion/Dada/voila/voila_pipeline_plan.json
-
-## Servicos exibidos no cabecalho do monitor do pipeline (Voila)
-# NAME e VERSION sao exibidos; KIND escolhe o icone: db, engine ou kv
-monitor_services:
-  - {NAME: Oracle, VERSION: 19.32 EE, KIND: db, STATE: ativo}
-  - {NAME: DuckDB, VERSION: 2.0.1, KIND: engine, STATE: ativo}
-  - {NAME: Valkey, VERSION: 9.2.2, KIND: kv, STATE: ativo}

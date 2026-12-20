@@ -124,7 +124,9 @@ while IFS=$'\t' read -r v_file_history v_name_pipeline v_text_status; do
     "${v_text_outcome}"
 done <<< "${v_text_history}"
 
-# Tela ao vivo, com o ultimo pipeline acompanhado
+# Tela ao vivo, com o ultimo pipeline acompanhado; ela mantem aberta a conexao de eventos e o
+# tempo virtual nunca termina, entao a espera passa a ser de 8 s em tempo real
+v_args_chrome[-1]="--timeout=8000"
 check_screen_voila "${v_url_voila}/" "0_ao_vivo.png" "Processados"
 
 echo "Telas do Voilà conferidas: $((v_n_screen + 1)) capturas em ${v_path_screens}."

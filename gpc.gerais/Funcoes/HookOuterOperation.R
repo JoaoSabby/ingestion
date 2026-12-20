@@ -1,16 +1,16 @@
-#' @title Envolver a chamada do nó com registro de erro e telemetria
+#' @title Envolver a chamada do nó com registro de erro
 #'
 #' @usage
 #' HookOuterOperation(nodeCommand)
 #'
 #' @description
 #' Envolve a chamada da função do nó com \code{\link{LoggerPipelineError}}, que
-#' registra o erro no log, e com \code{\link{LoggerPipelineTelemetry}}, que mede a
-#' execução.
+#' registra o erro no log. A telemetria de CPU e memória vem do \code{crew}, no
+#' \code{_targets.R}.
 #'
 #' @details
 #' A chamada é capturada por \code{substitute()} e reescrita com \code{bquote()} na
-#' forma \code{LoggerPipelineTelemetry(LoggerPipelineError(<chamada>))}, avaliada no
+#' forma \code{LoggerPipelineError(<chamada>)}, avaliada no
 #' ambiente do nó. É aplicada a todos os nós por
 #' \code{tar_hook_outer(HookOuterOperation(.x))} na \code{\link{BuildPipeline}}.
 #'
@@ -36,8 +36,7 @@
 #'   \code{tibble(PIPELINE_CONCLUDED = TRUE)}; com o nó dispensado,
 #'   \code{tibble(PIPELINE_SKIPPED = TRUE)}.
 #'
-#' @seealso \code{\link{HookBeforeOperation}}, \code{\link{LoggerPipelineError}},
-#'   \code{\link{LoggerPipelineTelemetry}}
+#' @seealso \code{\link{HookBeforeOperation}}, \code{\link{LoggerPipelineError}}
 #'
 #' @references
 #' targets: tar_hook_outer.
@@ -85,10 +84,10 @@ HookOuterOperation <- function(nodeCommand){
   LoggerPipelineBlock("Identifica a chamada da funcao do no")
   nodeCall <- substitute(nodeCommand)
 
-  ## Executa a chamada com o registro de erro no log e a telemetria em volta
-  LoggerPipelineBlock("Executa a chamada com o registro de erro no log e a telemetria em volta")
+  ## Executa a chamada com o registro de erro no log
+  LoggerPipelineBlock("Executa a chamada com o registro de erro no log")
   nodeResult <- eval(
-    expr = bquote(LoggerPipelineTelemetry(LoggerPipelineError(.(nodeCall)))),
+    expr = bquote(LoggerPipelineError(.(nodeCall))),
     envir = parent.frame()
   )
 

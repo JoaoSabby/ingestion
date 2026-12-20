@@ -16,7 +16,8 @@
 #'     próprios workers;
 #' 1. paralelismo pelo `crew` entre os nós independentes, com `ingestion_workers` workers
 #'     do `config.yaml` e um worker de reserva, com o log de cada worker (saídas do
-#'     processo) em `<store>/logger/crew`.
+#'     processo) em `<store>/logger/crew`, e a telemetria de CPU e memória de cada worker
+#'     em `<store>/telemetry`, lida pelo agente do Voilà.
 #'
 #' Antes das opções, guarda `mainProcessId`, o PID da sessão principal do `tar_make`,
 #' levado aos workers como global para o logger separar os registros dos workers
@@ -47,6 +48,10 @@ mainProcessId <- Sys.getpid()
 # Pasta dos logs do crew no store, um arquivo por worker com as saidas do processo
 pathCrewLog <- file.path(tar_path_store(), "logger", "crew")
 
+# Pasta da telemetria no store: um arquivo do autometric por worker, com o no em
+# execucao em cada amostra, lido pelo agente do Voila
+pathTelemetry <- file.path(tar_path_store(), "telemetry")
+
 # Opcoes do targets: todos os pacotes carregados nos workers; resultados em
 # parquet com zstd; parada no primeiro erro (a tabela falha e e reprocessada na proxima
 # execucao); dados lidos e gravados pelos proprios workers; paralelismo pelo crew entre os nos
@@ -73,10 +78,18 @@ tar_option_set(
     seconds_idle = 30L,
     reset_globals = FALSE,
     options_local = crew_options_local(log_directory = pathCrewLog),
+    options_metrics = crew_options_metrics(
+      path = pathTelemetry,
+      seconds_interval = 1L
+    ),
     backup = crew_controller_local(
       name = "ingestion_backup",
       workers = 1L,
-      options_local = crew_options_local(log_directory = pathCrewLog)
+      options_local = crew_options_local(log_directory = pathCrewLog),
+      options_metrics = crew_options_metrics(
+        path = pathTelemetry,
+        seconds_interval = 1L
+      )
     )
   )
 )

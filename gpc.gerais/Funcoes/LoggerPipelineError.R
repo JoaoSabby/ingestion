@@ -23,8 +23,7 @@
 #' função do nó, o log do crew (no worker) e \code{parent} igual ao erro original, cuja
 #' mensagem continua inteira como causa. Uma falha na gravação do registro emite aviso
 #' por \code{cli_warn()}, para não encobrir o erro do nó. É chamada pela
-#' \code{\link{HookOuterOperation}}, dentro de
-#' \code{\link{LoggerPipelineTelemetry}}; as funções do pipeline não usam
+#' \code{\link{HookOuterOperation}}; as funções do pipeline não usam
 #' \code{log_error()}.
 #'
 #' @section Flow Chart:
@@ -36,7 +35,7 @@
 #' @return O valor devolvido pelo comando do nó.
 #'
 #' @seealso \code{\link{HookOuterOperation}}, \code{\link{ReadCallStack}},
-#'   \code{\link{LoggerPipelineTelemetry}}, \code{\link{LoggerPipelineBlock}}
+#'   \code{\link{LoggerPipelineBlock}}
 #'
 #' @references
 #' logger: A Lightweight, Modern and Flexible Logging Utility.

@@ -87,7 +87,6 @@ arquivo.
 
   | Fase | Nó | Função | Entrada |
   |---|---|---|---|
-  | Setup | `pipelinePlan` | `PublishMonitorPlan` | nenhuma |
   | Setup | `sourceZip` | `CheckSourceZip` | nenhuma |
   | Setup | `targetTable` | `CheckTableOracle` | `sourceZip` |
   | Setup | `loadedPartition` | `CheckLoadedPartitionOracle` | `targetTable` |
@@ -607,8 +606,8 @@ Reexecução, monitoramento e teste
 - [ ] Nó de painel ou relatório não muda o resultado de uma entrega já concluída
 - [ ] Nenhum nó usa `tar_cancel()`: o nó seguinte a um nó cancelado falha ao carregar a
       dependência (targets 1.12) e o Voilà mostra erro; dispensa por `pipeline_concluded`
-- [ ] Plano do Voilà (`voila_pipeline_plan_file`) com todos os passos do `tar_plan` e `DEPENDS` iguais às dependências
-      reais; o teste confere no Voilà o estado final de cada pipeline (`CheckVoilaProgress`)
+- [ ] Voilà ligado pelo `voilatargets` na `RunPipeline` (`tar_voila_config_set` + `tar_voila_start`) antes do
+      `tar_make`; o teste confere no Voilà o estado final de cada pipeline (`CheckVoilaProgress`)
 - [ ] Teste não altera arquivo versionado (`config.yaml`) ou o restaura mesmo se interrompido
 - [ ] Nenhuma função, template, recurso ou chave do `config.yaml` sem uso; chave obrigatória
       do `config.yaml` lida por algum passo

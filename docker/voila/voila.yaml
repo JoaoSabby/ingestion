@@ -1,16 +1,13 @@
 # Configuracao do Voila no conteiner de teste
 
-# Arquivo json com o plano de execucao do pipeline
-voila_pipeline_plan_file: /soft/bdq/data/ufrgs/gpc.ingestion/Dada/voila/voila_pipeline_plan.json
-
 # Pasta do historico, fora dos stores
 voila_historical_dir: /soft/bdq/data/ufrgs/gpc.ingestion/Dada/voila/historical
 
 # Pasta para log do voila
 voila_log_file: /soft/bdq/log/ufrgs/gpc.ingestion/voila
 
-# Endereco da pagina (padrao: 127.0.0.1); no conteiner, todas as interfaces
-host: 0.0.0.0
+# Endereco da pagina: loopback, pois fora dele o Voila exige segredo e TLS
+host: 127.0.0.1
 
-# Porta da pagina (padrao: 8765)
-port: 8765
+# Porta da pagina; o socat do iniciar_ludu.sh a repassa na 8765
+port: 8766

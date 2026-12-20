@@ -13,8 +13,12 @@
 #' retirada da lista em \code{\link{IngestCurrent}}. O store anterior é apagado por
 #' \code{tar_destroy()}, pois toda execução começa do zero; a pasta \code{logger} do
 #' store é criada por \code{\link{DirCreate}}, que interrompe quando não consegue;
-#' \code{pipeline_concluded} recebe \code{FALSE}, \code{pipeline_skipped_steps} recebe \code{""}; a tabela é
-#' gravada em \code{ConfigSet("pipeline_ingestion_table")}, lida pelos nós em outros processos; e o
+#' o Voilà é ligado pelo \code{voilatargets}: \code{tar_voila_config_set()} com o
+#' store, os logs, a telemetria, a execução, a tabela e as fases lidas pela
+#' \code{\link{ReadPipelineSteps}}, e \code{tar_voila_start()}, cuja falha só vira
+#' aviso; \code{pipeline_concluded} recebe \code{FALSE}, \code{pipeline_skipped_steps}
+#' recebe \code{""}; a tabela é gravada em
+#' \code{ConfigSet("pipeline_ingestion_table")}, lida pelos nós em outros processos; e o
 #' \code{tar_make()} roda com \code{use_crew = TRUE}, o script de caminho completo e a
 #' saída da sessão principal (reporter e erro final) gravada em
 #' \code{<store>/logger/tar_make.log}, pelo \code{callr_arguments}. O erro de um nó vira
@@ -39,6 +43,9 @@
 #'
 #' crew: A Distributed Worker Launcher Framework. \url{https://wlandau.github.io/crew/}
 #'
+#' voilatargets: integração do targets com o Voilà.
+#' \url{https://github.com/JoaoSabby/voilatargets}
+#'
 #' @author
 #' {{< include /authors/authors.qmd >}}
 #'
@@ -59,6 +66,36 @@ RunPipeline <- function(ingestionTable){
 
   # Criacao dos stores e subpasta logger
   DirCreate(file.path(ingestionTable$STORE_PIPELINE, "logger"))
+
+  ## Liga o pipeline ao Voila: plano dos targets, servidor e agente que acompanha o tar_make
+
+  # Passos do pipeline com a fase de cada um
+  pipelineSteps <- ReadPipelineSteps()
+
+  # Caminhos que o agente le, a execucao, a tabela e os passos de cada fase
+  tar_voila_config_set(
+    tar_voila_targets_store = ingestionTable$STORE_PIPELINE,
+    tar_voila_targets_crew_log_dir = file.path(ingestionTable$STORE_PIPELINE, "logger", "crew"),
+    tar_voila_logger_file = file.path(ingestionTable$STORE_PIPELINE, "logger", "pipeline.log"),
+    tar_voila_autometric_dir = file.path(ingestionTable$STORE_PIPELINE, "telemetry"),
+    tar_voila_run_id = ConfigGet("ingest_run_id"),
+    tar_voila_pipeline_name = ingestionTable$TABLE_CODE,
+    phases = split(
+      x = pipelineSteps$STEP,
+      f = factor(
+        x = pipelineSteps$PHASE,
+        levels = unique(pipelineSteps$PHASE)
+      )
+    )
+  )
+
+  # Sobe o agente; qualquer falha do Voila vira aviso e o pipeline segue
+  tryCatch(
+    expr = tar_voila_start(),
+    error = function(voilaError){
+      cli_warn("O pipeline segue sem o Voilà: {conditionMessage(voilaError)}")
+    }
+  )
 
   ## Marca o pipeline como nao concluido; a extracao marca a conclusao quando o arquivo e igual ao da ultima entrega
   ConfigSet(
