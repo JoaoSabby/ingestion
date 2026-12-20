@@ -80,7 +80,7 @@ ENV ORACLE_HOME_CLIENT=/opt/oracle/instantclient_19_32 \
 RUN --mount=type=secret,id=ca_extra,required=false \
     if [ -s /run/secrets/ca_extra ]; then export CURL_CA_BUNDLE=/run/secrets/ca_extra SSL_CERT_FILE=/run/secrets/ca_extra; fi \
     && apt-get update \
-    && apt-get install -y --no-install-recommends libaio1t64 libglpk40 libuv1t64 libhiredis1.1.0 unzip curl ca-certificates tzdata procps iproute2 \
+    && apt-get install -y --no-install-recommends libaio1t64 libglpk40 libuv1t64 libhiredis1.1.0 socat unzip curl ca-certificates tzdata procps iproute2 \
     && rm -rf /var/lib/apt/lists/*
 
 # Oracle Instant Client Basic 19.32, com o vinculo do libaio exigido no Ubuntu 24.04
