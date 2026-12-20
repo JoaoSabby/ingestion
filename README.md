@@ -1,12 +1,12 @@
 # gpc.ingestion
 
 <p align="center">
-  <img src="diagramas/replay_fluxo_dados.svg" alt="Replay animado do fluxo dos dados: o token sai do ZIP, vira TXT, linhas, tabela tipada, linhas válidas, _STAGE e tabela oficial e muda do laranja ao turquesa; tokens menores descem às tabelas de registro na função que grava cada uma." width="100%">
+  <img src="diagramas/replay_dados_registro.svg" alt="Replay animado do fluxo dos dados: o token sai do ZIP, vira TXT, linhas, tabela tipada, linhas válidas, _STAGE e tabela oficial e muda do laranja ao turquesa; tokens menores descem às tabelas de registro na função que grava cada uma." width="100%">
 </p>
 
 Importação mensal das tabelas que chegam nos ZIPs do mês (`bdqv01` e `bdqv02`) para as tabelas oficiais do Oracle. O R orquestra, o `targets` executa um pipeline por tabela e mês, o DuckDB lê, tipa e valida o TXT, e o Oracle recebe os dados por uma tabela `_STAGE`, com auditoria das linhas rejeitadas, selo da partição, estatísticas, perfil e manifesto.
 
-O replay acima mostra o caminho de uma tabela em um mês: cada parada é uma função do pipeline, o token muda de forma quando o dado se transforma e vai do laranja (ZIP) ao turquesa (concluído). Na faixa do meio ficam as tabelas de registro: cada uma recebe um token na função que a grava (`DI_INGEST_RUN` antes do pipeline, `DI_INGEST_MANIFEST` a cada fase, `DI_EXCEPTION_STAGE`, `DI_INGEST_AUDIT`, `DQ_PROFILE_TABLE` e `DQ_PROFILE_COLUMN`); a `ERR$_<TABELA>` só recebe linha quando a carga falha. A versão em página está em [`diagramas/replay_fluxo_dados.html`](diagramas/replay_fluxo_dados.html).
+O replay acima mostra o caminho de uma tabela em um mês: cada parada é uma função do pipeline, o token muda de forma quando o dado se transforma e vai do laranja (ZIP) ao turquesa (concluído). Na faixa do meio ficam as tabelas de registro: cada uma recebe um token na função que a grava (`DI_INGEST_RUN` antes do pipeline, `DI_INGEST_MANIFEST` a cada fase, `DI_EXCEPTION_STAGE`, `DI_INGEST_AUDIT`, `DQ_PROFILE_TABLE` e `DQ_PROFILE_COLUMN`); a `ERR$_<TABELA>` só recebe linha quando a carga falha. A versão em página está em [`diagramas/replay_dados_registro.html`](diagramas/replay_dados_registro.html).
 
 ## Sumário
 
