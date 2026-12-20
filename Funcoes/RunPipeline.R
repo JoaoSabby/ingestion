@@ -15,7 +15,7 @@
 #' store é criada por \code{\link{DirCreate}}, que interrompe quando não consegue;
 #' o Voilà é ligado pelo \code{voilatargets}: \code{tar_voila_config_set()} com o store, os
 #' logs, a telemetria, a execução, a tabela e as fases lidas pela
-#' \code{\link{ReadPipelineSteps}}, e \code{tar_voila_start()}, em que falha do servidor ou do agente só vira mensagem;
+#' \code{\link{ReadPipelineSteps}}, e \code{tar_voila_start()}, cuja falha só vira aviso;
 #' \code{pipeline_concluded} recebe \code{FALSE}, \code{pipeline_skipped_steps} recebe \code{""}; a tabela é
 #' gravada em \code{ConfigSet("pipeline_ingestion_table")}, lida pelos nós em outros processos; e o
 #' \code{tar_make()} roda com \code{use_crew = TRUE}, o script de caminho completo e a
@@ -85,8 +85,15 @@ RunPipeline <- function(ingestionTable){
     )
   )
 
-  # Sobe o agente; falha do Voila vira mensagem e o pipeline segue
-  tar_voila_start()
+  # Sobe o agente; qualquer falha do Voila vira aviso e o pipeline segue
+  tryCatch(
+    expr = tar_voila_start(),
+    error = function(voilaError){
+      cli_warn(
+        message = "O pipeline segue sem o Voilà: {conditionMessage(voilaError)}"
+      )
+    }
+  )
 
   ## Marca o pipeline como nao concluido; a extracao marca a conclusao quando o arquivo e igual ao da ultima entrega
   ConfigSet(
