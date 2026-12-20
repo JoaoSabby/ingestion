@@ -24,6 +24,10 @@
 #' 3. **INFERRED.** Pelo tipo: NUMBER é CONTINUOUS, DATE e TIMESTAMP são DATE, texto é NONE.
 #'    O texto ainda pode virar ENUM ou BINARY na \code{\link{GatherTableStatsOracle}}.
 #'
+#' A `DATA_REFERENCIA` virtual fica fora das colunas; sua coluna de origem vai para
+#' `MONTH_SOURCE_COLUMN`. Outra expressão que não `TRUNC(<coluna>, 'MM')` interrompe
+#' a carga.
+#'
 #' A leitura das chaves únicas fica na \code{\link{ComposeUniqueKey}}.
 #'
 #' @section Flow Chart:
@@ -37,7 +41,8 @@
 #'   `USER_TAB_COLS` mais `CHARACTER_SET`, `DUCKDB_TYPE`, `TYPE_FAMILY`, `IS_HASH`, `IS_ID`, `PROFILE_TYPE` e
 #'   `PROFILE_TYPE_SOURCE`) e `CHECKS` (lista com o `tibble` dos CHECKs, com
 #'   `CONSTRAINT_NAME`, `SEARCH_CONDITION` e `CHECK_COLUMN`, nula no CHECK de várias
-#'   colunas).
+#'   colunas) e `MONTH_SOURCE_COLUMN` (coluna de origem da `DATA_REFERENCIA` virtual na
+#'   forma `TRUNC(<coluna>, 'MM')`; nula quando ela é real).
 #'
 #' @seealso \code{\link{ComposeColumnMapping}}, \code{\link{ComposeUniqueKey}},
 #'   \code{\link{GatherTableStatsOracle}}, \code{\link{PublishProfile}}
@@ -117,6 +122,33 @@ ReadTableStructureOracle <- function(targetTable){
         default = "DATETIME"
       )
     )
+
+  # Expressao da DATA_REFERENCIA virtual, vazia quando a coluna e real ou nao existe
+  monthExpression <- Db(
+    tableName = "USER_TAB_COLS",
+    schemaName = "SYS",
+    exibirTabela = FALSE
+  ) |>
+    filter(
+      TABLE_NAME == !!tableName,
+      COLUMN_NAME == "DATA_REFERENCIA",
+      VIRTUAL_COLUMN == "YES"
+    ) |>
+    DbPull(columnName = "DATA_DEFAULT")
+
+  # Coluna de origem do mes na forma TRUNC(COLUNA, 'MM'); nula sem DATA_REFERENCIA virtual
+  monthSourceColumn <- str_match(
+    string = str_trim(c(monthExpression, NA_character_)[1L]),
+    pattern = "(?i)^TRUNC\\s*\\(\\s*\"?([A-Z][A-Z0-9_#$]*)\"?\\s*,\\s*'(MM|MON|MONTH)'\\s*\\)$"
+  )[1L, 2L]
+
+  # DATA_REFERENCIA virtual com outra expressao: sem mes por linha, a carga nao segue
+  if(length(monthExpression) == 1L && is.na(monthSourceColumn)){
+    cli_abort(c(
+      "x" = "DATA_REFERENCIA virtual da tabela {.val {tableName}} com expressão não suportada.",
+      "i" = "Expressão: {.code {monthExpression}}. Esperado: TRUNC(<coluna>, 'MM')."
+    ))
+  }
 
   # CHECKs habilitados, sem os de nulidade simples
   oracleChecks <- Db(
@@ -310,7 +342,8 @@ ReadTableStructureOracle <- function(targetTable){
     DATA_REFERENCIA = targetTable$DATA_REFERENCIA,
     TABLE_NAME = targetTable$TABLE_NAME,
     COLUMNS = list(oracleColumns),
-    CHECKS = list(oracleChecks)
+    CHECKS = list(oracleChecks),
+    MONTH_SOURCE_COLUMN = monthSourceColumn
   )
 
   # Retorna a chave da carga, a tabela, as colunas e os CHECKs

@@ -11,12 +11,12 @@ ReadUniqueKeyOracle <- function(tableName, logger = TRUE){
     filter(
       TABLE_NAME == !!tableName,
       UNIQUENESS == "UNIQUE",
-      INDEX_TYPE == "NORMAL",
+      INDEX_TYPE %in% c("NORMAL", "FUNCTION-BASED NORMAL"),
       STATUS %in% c("VALID", "N/A")
     ) |>
     select(INDEX_NAME)
 
-  # Colunas dos indices, na ordem de cada indice
+  # Colunas dos indices, na ordem de cada indice; sai o indice sobre expressao (coluna SYS_NC)
   keyColumns <- Db(
     tableName = "USER_IND_COLUMNS",
     schemaName = "SYS",
@@ -33,6 +33,9 @@ ReadUniqueKeyOracle <- function(tableName, logger = TRUE){
       by = "INDEX_NAME"
     ) |>
     DbCollect(logger = logger) |>
+    group_by(INDEX_NAME) |>
+    filter(!any(str_starts(COLUMN_NAME, "SYS_NC"))) |>
+    ungroup() |>
     mutate(POSITION = as.integer(POSITION)) |>
     arrange(
       INDEX_NAME,

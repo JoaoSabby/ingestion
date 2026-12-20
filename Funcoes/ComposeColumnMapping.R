@@ -27,7 +27,8 @@
 #' @return `tibble` com uma linha por coluna do TXT: `TABLE_CODE`, `DATA_REFERENCIA`,
 #'   `TABLE_NAME`, `COLUMN_POSITION`, `COLUMN_NAME`, `TXT_TYPE`, `TXT_SIZE`, `TXT_DEC`,
 #'   `TXT_FORMAT`, `DUCKDB_TYPE`, `ORACLE_TYPE`, `ORACLE_SIZE`, `ORACLE_DEC`,
-#'   `ORACLE_COLUMN_CHECK` (CHECKs da coluna separados por vírgula) e `IS_TEXT_CLEANSED`.
+#'   `ORACLE_COLUMN_CHECK` (CHECKs da coluna separados por vírgula), `IS_TEXT_CLEANSED` e
+#'   `IS_MONTH_SOURCE` (coluna de origem da `DATA_REFERENCIA` virtual).
 #'
 #' @seealso \code{\link{LoadSourceData}}, \code{\link{CastDataType}},
 #'   \code{\link{DetectDataFinding}}
@@ -128,7 +129,8 @@ ComposeColumnMapping <- function(sourceLayout, tableStructure){
         yes = "VARCHAR",
         no = LAYOUT_TYPE
       ),
-      IS_TEXT_CLEANSED = fcoalesce(IS_TEXT_CLEANSED, FALSE)
+      IS_TEXT_CLEANSED = fcoalesce(IS_TEXT_CLEANSED, FALSE),
+      IS_MONTH_SOURCE = fcoalesce(COLUMN_NAME == tableStructure$MONTH_SOURCE_COLUMN, FALSE)
     ) |>
     select(
       TABLE_CODE,
@@ -145,7 +147,8 @@ ComposeColumnMapping <- function(sourceLayout, tableStructure){
       ORACLE_SIZE,
       ORACLE_DEC,
       ORACLE_COLUMN_CHECK,
-      IS_TEXT_CLEANSED
+      IS_TEXT_CLEANSED,
+      IS_MONTH_SOURCE
     )
 
   ## Registra o mapeamento no log do pipeline
