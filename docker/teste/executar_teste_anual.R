@@ -28,8 +28,8 @@
 #' 1. Ao fim, confere no Oracle as linhas de cada mês, a auditoria e o tratamento de
 #'     texto, imprime o resumo e para com erro se alguma conferência falhou.
 #'
-#' A `TST_LANCAMENTO_DIARIO` é exploratória: o layout não traz `DATA_REFERENCIA`, que no
-#' Oracle é coluna virtual. O resultado dela aparece no resumo, sem conferência.
+#' A `TST_LANCAMENTO_DIARIO` é exploratória: o layout não traz `DATA_REFERENCIA`,
+#' que no Oracle é coluna virtual. O resultado dela aparece no resumo, sem conferência.
 #'
 #' @references
 #' Nenhuma referência verificável identificada.

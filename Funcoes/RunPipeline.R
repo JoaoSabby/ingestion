@@ -13,11 +13,12 @@
 #' retirada da lista em \code{\link{IngestCurrent}}. O store anterior é apagado por
 #' \code{tar_destroy()}, pois toda execução começa do zero; a pasta \code{logger} do
 #' store é criada por \code{\link{DirCreate}}, que interrompe quando não consegue;
-#' o Voilà é ligado pelo \code{voilatargets}: \code{tar_voila_config_set()} com o store, os
-#' logs, a telemetria, a execução, a tabela e as fases lidas pela
-#' \code{\link{ReadPipelineSteps}}, e \code{tar_voila_start()}, cuja falha só vira aviso;
-#' \code{pipeline_concluded} recebe \code{FALSE}, \code{pipeline_skipped_steps} recebe \code{""}; a tabela é
-#' gravada em \code{ConfigSet("pipeline_ingestion_table")}, lida pelos nós em outros processos; e o
+#' o Voilà é ligado pelo \code{voilatargets}: \code{tar_voila_config_set()} com o
+#' store, os logs, a telemetria, a execução, a tabela e as fases lidas pela
+#' \code{\link{ReadPipelineSteps}}, e \code{tar_voila_start()}, cuja falha só vira
+#' aviso; \code{pipeline_concluded} recebe \code{FALSE}, \code{pipeline_skipped_steps}
+#' recebe \code{""}; a tabela é gravada em
+#' \code{ConfigSet("pipeline_ingestion_table")}, lida pelos nós em outros processos; e o
 #' \code{tar_make()} roda com \code{use_crew = TRUE}, o script de caminho completo e a
 #' saída da sessão principal (reporter e erro final) gravada em
 #' \code{<store>/logger/tar_make.log}, pelo \code{callr_arguments}. O erro de um nó vira
@@ -41,6 +42,9 @@
 #' 2959. \url{https://doi.org/10.21105/joss.02959}
 #'
 #' crew: A Distributed Worker Launcher Framework. \url{https://wlandau.github.io/crew/}
+#'
+#' voilatargets: integração do targets com o Voilà.
+#' \url{https://github.com/JoaoSabby/voilatargets}
 #'
 #' @author
 #' {{< include /authors/authors.qmd >}}

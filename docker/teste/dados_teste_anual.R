@@ -1,27 +1,27 @@
 #' @title Layouts, linhas e violações do teste anual
 #'
 #' @description
-#' Define os layouts das sete tabelas do teste anual, no formato da extração, as funções
-#' que montam as linhas de cada tabela em cada mês de 2026 e o plano de violações de cada
-#' mês.
+#' Define os layouts das sete tabelas do teste anual, no formato da
+#' extração, as funções que montam as linhas de cada tabela em cada mês de 2026
+#' e o plano de violações de cada mês.
 #'
 #' @details
-#' Lido por `docker/teste/executar_teste_anual.R`. Os valores seguem o formato do extrator:
-#' `;` como separador, sem cabeçalho, `NUMERICO` com casas decimais escrito com espaço ou
-#' sinal, zeros à esquerda e vírgula (` 0000000000000650,30`), `DATA` em `YYYYMMDD` e
-#' `DATAHORA` em `DD/MM/YYYY HH24:MI:SS.FF` com nove dígitos de fração.
+#' Lido por `docker/teste/executar_teste_anual.R`. Os valores seguem o formato
+#' do extrator: `;` como separador, sem cabeçalho, `NUMERICO` com casas decimais escrito
+#' com espaço ou sinal, zeros à esquerda e vírgula (` 0000000000000650,30`), `DATA` em
+#' `YYYYMMDD` e `DATAHORA` em `DD/MM/YYYY HH24:MI:SS.FF` com nove dígitos de fração.
 #'
-#' `annualViolations` tem uma linha por valor inválido: tabela, mês, linha do TXT, coluna
-#' e valor posto no lugar. A coluna `LINHA` troca a linha inteira: `curta` tira o último
-#' campo e `longa` acrescenta um campo. Meses sem linha no plano são perfeitos. As
-#' violações das tabelas `MERGE` caem só em chaves já carregadas no mês 1 e ficam em uma
-#' por mês, abaixo do limite de 2%. `annualFailures` traz os meses em que a tabela passa
-#' do limite de propósito.
+#' `annualViolations` tem uma linha por valor inválido: tabela, mês, linha do TXT,
+#' coluna e valor posto no lugar. A coluna `LINHA` troca a linha inteira: `curta`
+#' tira o último campo e `longa` acrescenta um campo. Meses sem linha no plano são
+#' perfeitos. As violações das tabelas `MERGE` caem só em chaves já carregadas no
+#' mês 1 e ficam em uma por mês, abaixo do limite de 2%. `annualFailures` traz os
+#' meses em que a tabela passa do limite de propósito.
 #'
-#' No mês 2 a `TST_GRUPO_GESTAO` repete o arquivo do mês 1. No mês 8 os textos chegam em
-#' minúsculas, com acentos e espaços duplicados, sem ser violação. A
-#' `TST_LANCAMENTO_DIARIO` não traz `DATA_REFERENCIA` no layout: no Oracle ela é coluna
-#' virtual com o mês da `DATA_MOVIMENTO`. Todos os dados são fictícios.
+#' No mês 2 a `TST_GRUPO_GESTAO` repete o arquivo do mês 1. No mês 8 os textos
+#' chegam em minúsculas, com acentos e espaços duplicados, sem ser violação. A
+#' `TST_LANCAMENTO_DIARIO` não traz `DATA_REFERENCIA` no layout: no Oracle ela é
+#' coluna virtual com o mês da `DATA_MOVIMENTO`. Todos os dados são fictícios.
 #'
 #' @references
 #' Nenhuma referência verificável identificada.

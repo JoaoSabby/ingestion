@@ -2,17 +2,18 @@
 #'
 #' @description
 #' Define a função de teste `CheckVoilaProgress(expectedStatus)`, que confere, na API do
-#' Voilà, que cada pipeline da execução corrente foi acompanhado até o estado final
-#' esperado.
+#' Voilà, que cada pipeline da execução corrente foi acompanhado até o estado
+#' final esperado.
 #'
 #' @details
-#' `expectedStatus` é um vetor nomeado: o nome é o código da tabela e o valor é o estado
-#' final do pipeline no Voilà (`done` ou `error`). A execução e o mês vêm da configuração
-#' gravada pela `IngestCurrent` (`ingest_run_id` e `data_referencia_edit`).
+#' `expectedStatus` é um vetor nomeado: o nome é o código da tabela e o valor é o
+#' estado final do pipeline no Voilà (`done` ou `error`). A execução vem da
+#' configuração gravada pela `IngestCurrent` (`ingest_run_id`).
 #'
-#' A função consulta `http://127.0.0.1:8765/api/state` a cada segundo, por até 30 s, até o
-#' histórico ter um retrato de cada tabela esperada. Tabela sem retrato no prazo, estado
-#' diferente do esperado ou tabela a mais na execução interrompem o roteiro com mensagem.
+#' A função consulta `http://127.0.0.1:8765/api/state` a cada segundo, por até 30 s,
+#' até o histórico ter um retrato de cada tabela esperada. Tabela sem retrato no
+#' prazo, estado diferente do esperado ou tabela a mais na execução interrompem o
+#' roteiro com mensagem.
 #' Tabelas puladas pelo manifesto não rodam o pipeline e não entram em `expectedStatus`.
 #'
 #' @references
