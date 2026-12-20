@@ -1,8 +1,5 @@
 # Configuracao do Voila no conteiner de teste
 
-# Arquivo json com o plano de execucao do pipeline
-voila_pipeline_plan_file: /soft/bdq/data/ufrgs/gpc.ingestion/Dada/voila/voila_pipeline_plan.json
-
 # Pasta do historico, fora dos stores
 voila_historical_dir: /soft/bdq/data/ufrgs/gpc.ingestion/Dada/voila/historical
 

@@ -25,20 +25,19 @@
 
 CheckVoilaProgress <- function(expectedStatus){
 
-  ## Identifica a execucao e o mes da IngestCurrent
+  ## Identifica a execucao da IngestCurrent
   ingestRunId <- ConfigGet("ingest_run_id")
-  dataReferencia <- ConfigGet("data_referencia_edit")
 
   ## Espera o retrato de cada tabela esperada no historico do Voila
 
-  # Retratos da execucao e do mes, atualizados a cada consulta
+  # Retratos da execucao, atualizados a cada consulta
   runHistory <- tibble()
 
   # Consulta a API ate o historico ter todas as tabelas ou o prazo acabar
   for(attemptNumber in seq_len(30L)){
     voilaState <- fromJSON("http://127.0.0.1:8765/api/state")
     runHistory <- as_tibble(voilaState$history) |>
-      filter(run == ingestRunId, detail == dataReferencia)
+      filter(run == ingestRunId)
     if(all(names(expectedStatus) %in% runHistory$pipeline)){
       break
     }
