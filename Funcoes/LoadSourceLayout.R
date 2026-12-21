@@ -15,7 +15,7 @@
 #' preservada. A validação interrompe a carga quando o layout não tem colunas, quando
 #' as posições saem da sequência \eqn{1, \dots, n}, quando há nomes repetidos,
 #' inválidos ou reservados, quando o \code{TIPO} não está na tabela de tipos do layout
-#' (AGENTS.md, seção 10), quando datas não têm \code{FORMATO} ou o formato não é
+#' do projeto, quando datas não têm \code{FORMATO} ou o formato não é
 #' previsto, e quando falta a quantidade total de registros do rodapé.
 #'
 #' @section Flow Chart:
