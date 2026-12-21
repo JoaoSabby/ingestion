@@ -224,13 +224,13 @@ Cada template faz uma ação, com cabeçalho roxy2 entre `/*` e `*/` (removido p
 | `duckdb_select_DI_LOAD_MAPPING` | `_targets.R` | lê as tabelas com `LIFECYCLE_STAGE = 'QUALIFIED'` |
 | `duckdb_select_DI_LOAD_RUN_LAST` | `_Main.R`, `START_RUN` | lê a última execução |
 | `duckdb_select_DI_LOAD_RUN_STATUS` | `_Main.R` | lê a situação da execução e de cada tabela do mês |
-| `duckdb_select_UUIDV7` | `START_RUN`, todos | gera um UUIDv7 |
+| `duckdb_query_uuidv7` | `START_RUN`, todos | gera um UUIDv7 |
 | `oracle_insert_DI_LOAD_RUN` | `START_RUN` | abre a execução (`RUNNING`) |
 | `oracle_update_DI_LOAD_RUN` | `FINISH_RUN` | fecha a execução (`COMPLETE`) |
 | `oracle_merge_DI_LOAD_MANIFEST` | todos | cria ou atualiza o manifesto no início do passo (`START`) |
 | `oracle_update_DI_LOAD_MANIFEST` | todos | grava o estado final do passo e as contagens |
 | `duckdb_select_DI_LOAD_MANIFEST_HASH` | `EXTRACT_TXT` | procura o hash do TXT em cargas concluídas de outros meses |
-| `duckdb_select_LAYOUT_FILE` | `READ_LAYOUT` | lê o layout extraído |
+| `duckdb_query_layout_file` | `READ_LAYOUT` | lê o layout extraído |
 | `duckdb_create_TABLE_STAGE` | `STAGE_TXT` | lê cada linha física do TXT e separa os campos em `VARCHAR` |
 | `duckdb_select_TABLE_STAGE_COUNT` | `STAGE_TXT`, `CONFORM_TABLE` | conta o stage e devolve a última linha (R1, R2) |
 | `duckdb_create_TABLE_CLEAN` | `CLEANSE_STAGE` | higieniza e padroniza em `VARCHAR` |
@@ -240,7 +240,7 @@ Cada template faz uma ação, com cabeçalho roxy2 entre `/*` e `*/` (removido p
 | `duckdb_create_TABLE_TYPED` | `VALIDATE_STAGE` | view com o texto de origem e o valor tipado de cada coluna |
 | `duckdb_select_TABLE_AUDIT_RULE` | `VALIDATE_STAGE` | linhas que violam uma regra |
 | `duckdb_select_TABLE_AUDIT_PRIMARY_KEY` | `VALIDATE_STAGE` | duplicatas de PK a partir da segunda ocorrência |
-| `duckdb_create_TABLE_AUDIT` | `VALIDATE_STAGE` | grava `<T>_AUDIT` com todas as regras em uma consulta |
+| `duckdb_create_table_audit` | `VALIDATE_STAGE` | grava `<T>_AUDIT` com todas as regras em uma consulta |
 | `oracle_delete_DI_LOAD_AUDIT` | `VALIDATE_STAGE` | apaga a auditoria anterior do manifesto |
 | `duckdb_insert_DI_LOAD_AUDIT` | `VALIDATE_STAGE` | copia `<T>_AUDIT` para `DI_LOAD_AUDIT` em um `INSERT` |
 | `duckdb_select_TABLE_AUDIT_COUNT` | `VALIDATE_STAGE` | conta as linhas rejeitadas |
@@ -255,9 +255,9 @@ Cada template faz uma ação, com cabeçalho roxy2 entre `/*` e `*/` (removido p
 | `oracle_insert_TABLE_DATA_REFERENCIA` | `INSERT_TABLE` | `INSERT /*+ APPEND ENABLE_PARALLEL_DML PARALLEL(<T>, 8) */` da `_LOAD` |
 | `oracle_insert_TABLE_PRIMARY_KEY` | `INSERT_TABLE` | `INSERT /*+ APPEND ENABLE_PARALLEL_DML PARALLEL(<T>, 8) */ … WHERE NOT EXISTS` pela PK |
 | `oracle_select_TABLE_LOAD_MISSING` | `INSERT_TABLE`, `RECONCILE_TABLE` | R4: linhas da `_LOAD` ausentes na tabela final; no `INSERT_TABLE`, confere um `INSERT` sem linhas |
-| `oracle_alter_PARTITION_READ_ONLY` | `SEAL_TABLE` | bloco PL/SQL: renomeia a partição do mês se preciso e a fecha |
+| `oracle_alter_partition_read_only` | `SEAL_TABLE` | bloco PL/SQL: renomeia a partição do mês se preciso e a fecha |
 | `oracle_alter_TABLE_READ_ONLY` | `SEAL_TABLE` | PRIMARY_KEY: bloco PL/SQL que fecha a tabela se estiver aberta |
-| `oracle_gather_TABLE_STATS` | `SEAL_TABLE` | bloco PL/SQL de estatísticas da partição ou da tabela |
+| `oracle_gather_table_stats` | `SEAL_TABLE` | bloco PL/SQL de estatísticas da partição ou da tabela |
 | `oracle_drop_TABLE_LOAD` | `SEAL_TABLE` | bloco PL/SQL: remove a `_LOAD` se existir |
 | `duckdb_drop_TABLE_WORK` | `FINISH_RUN` | remove `_STAGE`, `_CLEAN`, `_AUDIT` e `_TYPED` do `dk` |
 

@@ -14,7 +14,7 @@
 #' a uma versão anterior. A chave repetida é procurada só entre as linhas tipadas sem outro
 #' apontamento, e todas as linhas da chave recebem o apontamento, com a chave em texto
 #' (`col1|col2|...`) como valor observado, por
-#' `duckdb_insert_DATA_FINDING_DUPLICATE_KEY.sql`. A coluna nova no TXT (`EXTRA_COLUMN`) já
+#' `duckdb_insert_data_finding_duplicate_key.sql`. A coluna nova no TXT (`EXTRA_COLUMN`) já
 #' foi barrada pela \code{\link{ComposeColumnMapping}}.
 #'
 #' @section Flow Chart:
@@ -89,7 +89,7 @@ ValidateTableBatch <- function(dataCount, uniqueKey){
 
   # Acrescenta os apontamentos DUPLICATE_KEY a tabela de apontamentos
   DuckdbExecuteTemplate(
-    fileTemplate = "duckdb_insert_DATA_FINDING_DUPLICATE_KEY.sql",
+    fileTemplate = "duckdb_insert_data_finding_duplicate_key.sql",
     quackCatalog = "dk",
     tagsTemplate = list(
       tag_table_name = dataCount$TABLE_NAME,

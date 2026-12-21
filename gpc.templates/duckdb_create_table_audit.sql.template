@@ -1,0 +1,53 @@
+/*
+#' @title Conteúdo da auditoria
+#'
+#' @description
+#' Monta, em `dk.INGESTION.<TABELA>_AUDIT`, uma linha por linha do arquivo
+#' com apontamento, com o JSON do contrato: `raw_record` (linha do TXT como lida) e
+#' `findings` (`finding_id` de 1 a n, `rule`, `column_name` e `observed_value`).
+#'
+#' @details
+#' Usado pela `PublishAudit()`.
+#'
+#' @param tag_table_name Nome da tabela oficial no Oracle, sem schema. Prefixo das tabelas
+#'   de trabalho `<tabela>_FINDING` e `<tabela>_AUDIT`.
+#'
+#' @references
+#' Bray, T. (2017). RFC 8259: The JavaScript Object Notation (JSON) Data Interchange Format. https://www.rfc-editor.org/rfc/rfc8259
+#'
+#' @md
+#'
+#' @author
+#' {{< include /authors/authors.qmd >}}
+*/
+CREATE OR REPLACE TABLE dk.INGESTION.{{tag_table_name}}_AUDIT AS
+SELECT
+  f.LINE_NUMBER,
+  CAST(to_json({
+    'raw_record': s.LINE_TEXT,
+    'findings': f.FINDINGS
+  }) AS VARCHAR) AS AUDIT_CONTENT
+FROM (
+  -- Apontamentos de cada linha, numerados a partir de 1
+  SELECT
+    LINE_NUMBER,
+    list({
+      'finding_id': FINDING_ID,
+      'rule': RULE,
+      'column_name': COLUMN_NAME,
+      'observed_value': OBSERVED_VALUE
+    } ORDER BY FINDING_ID) AS FINDINGS
+  FROM (
+    SELECT
+      LINE_NUMBER,
+      RULE,
+      COLUMN_NAME,
+      OBSERVED_VALUE,
+      row_number() OVER (PARTITION BY LINE_NUMBER ORDER BY RULE, COLUMN_NAME) AS FINDING_ID
+    FROM dk.INGESTION.{{tag_table_name}}_FINDING
+  )
+  GROUP BY LINE_NUMBER
+) AS f
+JOIN dk.INGESTION.{{tag_table_name}}_SOURCE AS s
+  ON s.LINE_NUMBER = f.LINE_NUMBER
+ORDER BY f.LINE_NUMBER

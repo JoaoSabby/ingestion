@@ -161,7 +161,7 @@ arquivo.
   schema é indispensável (destino do `COPY` e catálogo `ora` do Quack), ele vem de
   `Sys.getenv("ORACLE_DB_NAME")`. O dicionário é lido pela `Db()` nas visões `SYS.USER_*`. O nome do banco
   de desenvolvimento nunca aparece no código.
-- `<TABELA>_STAGE` é criada por CTAS (`oracle_create_TABLE_STAGE.sql`), `ORGANIZATION HEAP
+- `<TABELA>_STAGE` é criada por CTAS (`oracle_create_table_stage.sql`), `ORGANIZATION HEAP
   NOLOGGING ROW STORE COMPRESS ADVANCED`, sem índices, com `LINE_NUMBER` e tipos largos que
   aceitam nulo. As regras da tabela de destino (nulidade, tamanho, precisão e `CHECK`) entram
   como constraints `CHECK` desabilitadas. As linhas válidas chegam por `COPY ... (FORMAT
@@ -173,7 +173,7 @@ arquivo.
   rejeitada, com `AUDIT_CONTENT` em `BLOB` JSON (`raw_record` e `findings`, `finding_id` de 1
   a n), conferido contra `Sources/contract_DI_INGEST_AUDIT_AUDIT_CONTENT.json`.
 - A passagem para a tabela oficial é feita dentro do Oracle, num único bloco PL/SQL:
-  `oracle_append_TABLE_FROM_STAGE.sql` (APPEND) ou `oracle_merge_TABLE_FROM_STAGE.sql`
+  `oracle_insert_table_from_stage.sql` (APPEND) ou `oracle_merge_table_from_stage.sql`
   (MERGE). O bloco grava o manifesto em `VALIDATED`, para com erro quando as rejeitadas (as
   da leitura incluídas) passam de `max_rejected_pct` (2%), reabre a partição, insere com
   `INSERT /*+ APPEND */` ou `MERGE` pela chave única (atualizando só a linha com campo
@@ -241,8 +241,14 @@ reescrita.
   saíram do modelo (sem `ingestionContext`).
 - Uma função nomeada por arquivo, com o nome da função: `Funcoes/<Funcao>.R` (projeto) ou
   `gpc.gerais/Funcoes/<Funcao>.R` (gerais).
-- Templates SQL: `<duckdb|oracle>_<acao>_<OBJETO>.sql.template`, um por ação. Tags em
-  `{{tag_*}}`, inglês e snake_case.
+- Templates SQL: `<software>_<comando>_<especificação>.sql.template`, um por ação.
+  `<software>`: `oracle` ou `duckdb`. `<comando>`: o comando principal, em minúsculas
+  (`query` para leitura; `insert`, `update`, `delete`, `merge`, `create`, `drop`, `alter`,
+  `truncate`, `copy`, `set`, `gather`). `<especificação>`: snake_case minúsculo, exceto
+  nome próprio de objeto do banco (tabela, view, função, procedure, macro), que fica em
+  SNAKE_CASE_UPPER como no banco (ex.: `oracle_update_DI_INGEST_MANIFEST_extracted`,
+  `oracle_create_table_stage`). Tags em `{{tag_*}}`, inglês e snake_case, cada uma
+  documentada como `@param` no cabeçalho roxy2.
 
 ## 5. Código R
 

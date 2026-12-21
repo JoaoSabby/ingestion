@@ -1,0 +1,27 @@
+/*
+#' @title Constraints da _STAGE
+#'
+#' @description
+#' Acrescenta à `<TABELA>_STAGE` as constraints de nulidade, tamanho, precisão e
+#' CHECK da tabela oficial, criadas desabilitadas para validação posterior.
+#'
+#' @details
+#' Usado pela `CopyTableStageOracle()`.
+#'
+#' @param tag_table_name Nome da tabela oficial no Oracle, sem schema. Prefixo da
+#'   `<tabela>_STAGE`.
+#' @param tag_constraint_definitions Definições das restrições do contrato, separadas por
+#'   vírgula, montadas por `CopyTableStageOracle()`.
+#'
+#' @references
+#' Oracle (2024). Database SQL Language Reference 19c: ALTER TABLE e constraint.
+#' https://docs.oracle.com/en/database/oracle/oracle-database/19/sqlrf/
+#'
+#' @md
+#'
+#' @author
+#' {{< include /authors/authors.qmd >}}
+*/
+ALTER TABLE {{tag_table_name}}_STAGE ADD (
+  {{tag_constraint_definitions}}
+)

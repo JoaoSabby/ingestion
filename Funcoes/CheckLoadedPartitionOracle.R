@@ -10,7 +10,7 @@
 #' o manifesto em `REGISTERED`.
 #'
 #' @details
-#' A contagem do mês vem de `oracle_select_TABLE_PARTITION_COUNT.sql`, com
+#' A contagem do mês vem de `oracle_query_table_partition_count.sql`, com
 #' `WHERE DATA_REFERENCIA = DATE '...'`, que não falha quando a partição ainda não existe.
 #'
 #' | Partição | Manifesto do mês | Ação |
@@ -67,7 +67,7 @@ CheckLoadedPartitionOracle <- function(targetTable){
   # Conta as linhas do mes no APPEND
   if(targetTable$LOAD_MODE == "APPEND"){
     partitionRowCount <- DuckdbOracleQueryTemplate(
-      fileTemplate = "oracle_select_TABLE_PARTITION_COUNT.sql",
+      fileTemplate = "oracle_query_table_partition_count.sql",
       tagsTemplate = list(
         tag_table_name = targetTable$TABLE_NAME,
         tag_partition_query = paste0("WHERE DATA_REFERENCIA = DATE '", referenceText, "'")

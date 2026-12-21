@@ -1,0 +1,32 @@
+/*
+#' @title Conferência do conteúdo pelo contrato
+#'
+#' @description
+#' Conta as linhas de uma tabela de trabalho cujo JSON não atende ao
+#' `payload_schema` do contrato do BLOB, lido do arquivo do contrato.
+#'
+#' @details
+#' Usado pela `PublishAudit()` e pela `PublishProfile()`.
+#'
+#' @param tag_table_name Tabela de trabalho, qualificada com catálogo e schema.
+#' @param tag_content_column Coluna com o conteúdo JSON validado (`AUDIT_CONTENT` ou
+#'   `PROFILE_CONTENT`).
+#' @param tag_contract_file Caminho do arquivo do contrato JSON lido por `read_text()`.
+#'
+#' @references
+#' JSON Schema: Draft 2020-12. https://json-schema.org/draft/2020-12
+#'
+#' @md
+#'
+#' @author
+#' {{< include /authors/authors.qmd >}}
+*/
+SELECT count(*) AS N_INVALID
+FROM {{tag_table_name}}
+WHERE NOT json_schema_is_valid(
+  (
+    SELECT CAST(json_extract(content, '$.artifact_payload_contract.payload_schema') AS VARCHAR)
+    FROM read_text('{{tag_contract_file}}')
+  ),
+  {{tag_content_column}}
+)

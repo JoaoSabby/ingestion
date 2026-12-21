@@ -1,0 +1,56 @@
+/*
+#' @title Leitura do TXT de dados
+#'
+#' @description
+#' Lê o TXT linha a linha, numera cada linha física na ordem do arquivo e
+#' separa os campos pelo delimitador, todos como texto, em `dk.INGESTION.<TABELA>_SOURCE`.
+#'
+#' @details
+#' Usado pela `LoadSourceData()`.
+#'
+#' @param tag_table_name Nome da tabela oficial no Oracle, sem schema. Prefixo da tabela
+#'   `INGESTION.<tabela>_SOURCE`.
+#' @param tag_txt_file_path Caminho absoluto do arquivo texto extraído.
+#' @param tag_line_delimiter Delimitador de linha usado na leitura do arquivo.
+#' @param tag_field_delimiter Delimitador de campo usado em `string_split()`.
+#' @param tag_max_line_size Tamanho máximo de linha, em bytes, aceito na leitura.
+#' @param tag_buffer_size Tamanho do buffer de leitura, em bytes.
+#' @param tag_source_expressions Expressões que extraem cada campo da linha, montadas por
+#'   `LoadSourceData()`.
+#'
+#' @references
+#' DuckDB Foundation. CSV Import. https://duckdb.org/docs/stable/data/csv/overview
+#'
+#' @md
+#'
+#' @author
+#' {{< include /authors/authors.qmd >}}
+*/
+CREATE OR REPLACE TABLE dk.INGESTION.{{tag_table_name}}_SOURCE AS
+WITH v_line AS (
+  -- Uma linha fisica por registro, numerada na ordem do arquivo, inclusive as linhas em branco
+  SELECT row_number() OVER () AS LINE_NUMBER, LINE_TEXT
+  FROM read_csv(
+    '{{tag_txt_file_path}}',
+    columns = {'LINE_TEXT': 'VARCHAR'},
+    header = false,
+    auto_detect = false,
+    delim = '{{tag_line_delimiter}}',
+    quote = '',
+    escape = '',
+    encoding = 'utf-8',
+    max_line_size = {{tag_max_line_size}},
+    buffer_size = {{tag_buffer_size}}
+  )
+)
+-- Texto de cada campo, separado pelo delimitador do TXT; linha em branco nao e registro
+SELECT
+  LINE_NUMBER,
+  LINE_TEXT,
+  len(FIELDS) AS FIELD_COUNT,
+  {{tag_source_expressions}}
+FROM (
+  SELECT LINE_NUMBER, LINE_TEXT, string_split(LINE_TEXT, '{{tag_field_delimiter}}') AS FIELDS
+  FROM v_line
+  WHERE trim(coalesce(LINE_TEXT, '')) <> ''
+)

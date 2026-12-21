@@ -1,0 +1,109 @@
+/*
+#' @title Perfil de leitura volumosa da sessão Oracle (CONFIG_SESSION_OLAP_READ)
+#'
+#' @description
+#' Cria a procedure `CONFIG_SESSION_OLAP_READ`, que aplica o perfil base e liga o Auto
+#' DOP, o In-Memory Column Store, a star transformation e a reescrita por materialized
+#' views, para extrações e agregações de grande volume.
+#'
+#' @details
+#' ### Fluxo
+#'
+#' ```text
+#' conexão aberta, sem transação
+#'   │
+#'   ▼
+#' CONFIG_SESSION_OLAP_READ
+#'   │
+#'   ├──► CONFIG_SESSION_OLAP_BASE ── estado neutro (NLS, otimizador, cache, travas)
+#'   │
+#'   └──► acréscimos do perfil
+#'          ├─ Auto DOP limitado à CPU do banco
+#'          ├─ In-Memory (consulta e custo)
+#'          ├─ star transformation
+#'          ├─ reescrita TRUSTED
+#'          └─ dynamic sampling 4
+#'   │
+#'   ▼
+#' SELECT volumoso (full scan, hash join, agregação)
+#' ```
+#'
+#' ### Instalação e uso
+#'
+#' - Executar depois de `oracle_create_procedure_CONFIG_SESSION_OLAP_BASE.sql.template`, no mesmo esquema.
+#' - ROracle: `BEGIN CONFIG_SESSION_OLAP_READ; END;` antes das consultas, na mesma
+#'   conexão.
+#' - Extensões `oracle` e `oraduck`: um `SELECT` não roda dentro de bloco PL/SQL, e a
+#'   sessão não persiste entre chamadas. Nelas, usar hints no próprio `SELECT`
+#'   (`PARALLEL`, `OPT_PARAM('optimizer_dynamic_sampling' 4)`) ou
+#'   `SET oracle_connection_limit = 1` para fixar uma sessão única.
+#'
+#' ### Pontos dependentes do esquema
+#'
+#' - Auto DOP liga a fila de instruções: a consulta espera quando os processos PX
+#'   ficam abaixo de `PARALLEL_SERVERS_TARGET`.
+#' - In-Memory Base Level: até 16 GB por instância, objetos `INMEMORY` escolhidos
+#'   manualmente. Em RAC, `PARALLEL_FORCE_LOCAL` deve ficar `FALSE`.
+#' - Star transformation só tem efeito com índices bitmap nas chaves da tabela fato.
+#' - `QUERY_REWRITE_INTEGRITY = TRUSTED` confia em `RELY NOVALIDATE`, dimensões e
+#'   materialized views `PREBUILT`; se alguma não corresponder aos dados, o resultado
+#'   pode divergir. Não usar este perfil na ingestão.
+#'
+#' @references
+#' - Oracle Database 19c, VLDB and Partitioning Guide (Parallel Execution):
+#'   https://docs.oracle.com/en/database/oracle/oracle-database/19/vldbg/
+#' - Oracle Database 19c, In-Memory Guide:
+#'   https://docs.oracle.com/en/database/oracle/oracle-database/19/inmem/
+#' - Oracle Database 19c, Data Warehousing Guide (query rewrite e star transformation):
+#'   https://docs.oracle.com/en/database/oracle/oracle-database/19/dwhsg/
+#' - Oracle Database 19c, SQL Tuning Guide:
+#'   https://docs.oracle.com/en/database/oracle/oracle-database/19/tgsql/
+#'
+#' @md
+#'
+#' @author
+#' {{< include /authors/authors.qmd >}}
+*/
+CREATE OR REPLACE PROCEDURE CONFIG_SESSION_OLAP_READ AUTHID DEFINER AS
+BEGIN
+  -- Aplica o estado neutro comum a todos os perfis.
+  CONFIG_SESSION_OLAP_BASE;
+
+  -- Habilita Auto DOP, statement queuing e In-Memory Parallel Execution.
+  -- O Oracle calcula o grau pelo custo estimado e enfileira a instrucao quando os
+  -- processos PX disponiveis ficam abaixo de PARALLEL_SERVERS_TARGET.
+  -- No RAC, permite a leitura paralela de segmentos In-Memory distribuidos.
+  EXECUTE IMMEDIATE 'ALTER SESSION SET PARALLEL_DEGREE_POLICY = AUTO';
+
+  -- Limita o grau calculado pelo Auto DOP a capacidade de CPU do banco.
+  -- O limite e PARALLEL_THREADS_PER_CPU x CPU_COUNT x numero de instancias do RAC.
+  -- Refere-se a CPU do servidor Oracle, e nao a do cliente que executa o pipeline.
+  EXECUTE IMMEDIATE 'ALTER SESSION SET PARALLEL_DEGREE_LIMIT = CPU';
+
+  -- Mantem automatico o tempo minimo estimado para uma instrucao receber Auto DOP.
+  -- No 19c o valor AUTO corresponde a 10 segundos; instrucoes mais curtas executam
+  -- em serie, evitando custo de coordenacao PX maior que o ganho.
+  EXECUTE IMMEDIATE 'ALTER SESSION SET PARALLEL_MIN_TIME_THRESHOLD = AUTO';
+
+  -- Permite que a sessao leia objetos populados no In-Memory Column Store.
+  -- Favorece TABLE ACCESS INMEMORY FULL e filtros aplicados no formato colunar.
+  EXECUTE IMMEDIATE 'ALTER SESSION SET INMEMORY_QUERY = ENABLE';
+
+  -- Faz o otimizador considerar o modelo de custo In-Memory ao escolher os planos.
+  -- Habilita custos de IM scans, join groups, bloom filters e In-Memory aggregation.
+  EXECUTE IMMEDIATE 'ALTER SESSION SET OPTIMIZER_INMEMORY_AWARE = TRUE';
+
+  -- Permite star transformation quando a forma da consulta e o custo forem favoraveis.
+  -- Exige indices bitmap nas chaves estrangeiras da tabela fato; sem eles, nao ha efeito.
+  EXECUTE IMMEDIATE 'ALTER SESSION SET STAR_TRANSFORMATION_ENABLED = TRUE';
+
+  -- Aceita na reescrita relacionamentos declarados e nao validados pelo banco:
+  -- constraints RELY NOVALIDATE, dimensoes e materialized views PREBUILT.
+  -- Se alguma declaracao estiver incorreta, o resultado pode divergir.
+  EXECUTE IMMEDIATE 'ALTER SESSION SET QUERY_REWRITE_INTEGRITY = TRUSTED';
+
+  -- Eleva dynamic statistics para predicados sobre duas ou mais colunas e expressoes
+  -- complexas, melhorando a estimativa de cardinalidade correlacionada.
+  EXECUTE IMMEDIATE 'ALTER SESSION SET OPTIMIZER_DYNAMIC_SAMPLING = 4';
+END CONFIG_SESSION_OLAP_READ;
+/

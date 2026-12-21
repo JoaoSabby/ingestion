@@ -1,0 +1,43 @@
+/*
+#' @title Criação da _STAGE
+#'
+#' @description
+#' Remove a `<TABELA>_STAGE` anterior, se existir, e cria a _STAGE vazia por CTAS,
+#' sem índices, com `LINE_NUMBER` e tipos que aceitam nulo.
+#'
+#' @details
+#' Bloco PL/SQL usado pela `CopyTableStageOracle()`.
+#'
+#' @param tag_table_name Nome da tabela oficial no Oracle, sem schema. Prefixo da
+#'   `<tabela>_STAGE`.
+#' @param tag_column_definitions Colunas tipadas da `_STAGE` (`CAST(NULL AS <tipo>) AS
+#'   <coluna>`), montadas por `CopyTableStageOracle()`.
+#'
+#' @references
+#' Oracle (2024). Database SQL Language Reference 19c: CREATE TABLE (AS subquery).
+#' https://docs.oracle.com/en/database/oracle/oracle-database/19/sqlrf/CREATE-TABLE.html
+#'
+#' @md
+#'
+#' @author
+#' {{< include /authors/authors.qmd >}}
+*/
+DECLARE
+  v_n_table NUMBER;
+BEGIN
+  -- Perfil OLAP comum da sessao, no proprio bloco porque a sessao do pool nao guarda o estado
+  CONFIG_SESSION_OLAP_BASE;
+  -- Remove a _STAGE anterior, se existir
+  SELECT COUNT(*) INTO v_n_table
+  FROM USER_TABLES
+  WHERE TABLE_NAME = '{{tag_table_name}}_STAGE';
+  IF v_n_table > 0 THEN
+    EXECUTE IMMEDIATE 'DROP TABLE {{tag_table_name}}_STAGE PURGE';
+  END IF;
+  -- Cria a _STAGE vazia por CTAS, sem indices, com LINE_NUMBER e tipos largos que aceitam nulo;
+  -- PARALLEL: a validacao das constraints (uma varredura por constraint) e a leitura da carga
+  -- rodam em paralelo
+  EXECUTE IMMEDIATE q'[CREATE TABLE {{tag_table_name}}_STAGE
+    ORGANIZATION HEAP NOLOGGING ROW STORE COMPRESS ADVANCED PARALLEL
+    AS SELECT {{tag_column_definitions}} FROM DUAL WHERE 1 = 0]';
+END;

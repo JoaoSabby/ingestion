@@ -1,0 +1,26 @@
+/*
+#' @title Profiling do cliente DuckDB
+#'
+#' @description
+#' Liga o profiling da conexão do processo, com todas as métricas e todos os tipos de
+#' comando, gravando o JSON no arquivo informado.
+#'
+#' @details
+#' Usado pela `LoggerPipelineStart()`. O DuckDB sobrescreve o arquivo a cada comando.
+#'
+#' @param tag_profiling_file Caminho do arquivo JSON do profiling do cliente.
+#'
+#' @references
+#' DuckDB 2.0, Profiling. https://duckdb.org/docs/2.0/dev/profiling
+#'
+#' @md
+#'
+#' @author
+#' {{< include /authors/authors.qmd >}}
+*/
+CALL enable_profiling(
+  format := 'json',
+  save_location := '{{tag_profiling_file}}',
+  coverage := 'all',
+  metrics := ['*']
+)

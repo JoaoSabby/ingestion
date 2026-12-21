@@ -10,7 +10,7 @@
 #' nada.
 #'
 #' @details
-#' A leitura é feita pelo template `duckdb_create_TABLE_SOURCE_DATA.sql`: o `read_csv` lê
+#' A leitura é feita pelo template `duckdb_create_table_source_data.sql`: o `read_csv` lê
 #' a linha inteira (delimitador `chr(31)`, sem aspas), numerada por `row_number()` com a
 #' ordem de inserção preservada, de modo que `LINE_NUMBER` é a linha física do arquivo,
 #' inclusive com linhas em branco no meio. Os campos são separados por `;`; linha em branco
@@ -60,14 +60,14 @@ LoadSourceData <- function(sourceDataFile, columnMapping){
 
   # Liga a preservacao da ordem de insercao
   DuckdbExecuteTemplate(
-    fileTemplate = "duckdb_set_PRESERVE_INSERTION_ORDER.sql",
+    fileTemplate = "duckdb_set_preserve_insertion_order.sql",
     tagsTemplate = list(tag_preserve_insertion_order = "TRUE")
   )
 
   # Desliga a preservacao ao sair, mesmo com erro
   on.exit(
     DuckdbExecuteTemplate(
-      fileTemplate = "duckdb_set_PRESERVE_INSERTION_ORDER.sql",
+      fileTemplate = "duckdb_set_preserve_insertion_order.sql",
       tagsTemplate = list(tag_preserve_insertion_order = "FALSE")
     ),
     add = TRUE
@@ -92,7 +92,7 @@ LoadSourceData <- function(sourceDataFile, columnMapping){
   # Recria a tabela de leitura; byte fora de UTF-8 interrompe a leitura
   try_fetch(
     expr = DuckdbExecuteTemplate(
-      fileTemplate = "duckdb_create_TABLE_SOURCE_DATA.sql",
+      fileTemplate = "duckdb_create_table_source_data.sql",
       tagsTemplate = list(
         tag_table_name = sourceDataFile$TABLE_NAME,
         tag_txt_file_path = sourceDataFile$FILE_PATH,

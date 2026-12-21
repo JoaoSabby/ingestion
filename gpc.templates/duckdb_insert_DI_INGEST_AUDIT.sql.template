@@ -2,12 +2,17 @@
 #' @title Gravação da auditoria
 #'
 #' @description
-#' Grava na `DI_INGEST_AUDIT`, pelo catálogo `ora`, as linhas de `dk.INGESTION.<TABELA>_AUDIT`, com o JSON em BLOB.
+#' Grava na `DI_INGEST_AUDIT`, pelo catálogo `ora`, as linhas de
+#' `dk.INGESTION.<TABELA>_AUDIT`, com o JSON em BLOB.
 #'
 #' @details
 #' Usado pela `PublishAudit()`.
 #'
-#' Tags: `tag_oracle_schema` (`Sys.getenv("ORACLE_DB_NAME")`), `tag_table_name`, `tag_data_referencia` e `tag_manifest_id`.
+#' @param tag_oracle_schema Schema Oracle da `DI_INGEST_AUDIT`
+#'   (`Sys.getenv("ORACLE_DB_NAME")`).
+#' @param tag_table_name Nome da tabela oficial no Oracle, sem schema.
+#' @param tag_data_referencia Data de referência da carga, no formato `AAAA-MM-DD`.
+#' @param tag_manifest_id Identificador do manifesto (`ID_DI_INGEST_MANIFEST`).
 #'
 #' @references
 #' Nenhuma referência verificável identificada.

@@ -1,0 +1,26 @@
+/*
+#' @title Conclusão do manifesto
+#'
+#' @description
+#' Passa o manifesto da tabela no mês da fase `LOADED` para `CONCLUDED`.
+#'
+#' @details
+#' Usado pela `PublishManifest()` na carga normal, depois do selo, das estatísticas e do
+#' perfil.
+#'
+#' @param tag_data_referencia Data de referência da carga, no formato `AAAA-MM-DD`.
+#' @param tag_table_name Nome da tabela oficial no Oracle, sem schema.
+#'
+#' @references
+#' Nenhuma referência verificável identificada.
+#'
+#' @md
+#'
+#' @author
+#' {{< include /authors/authors.qmd >}}
+*/
+UPDATE DI_INGEST_MANIFEST
+SET INGEST_PHASE = 'CONCLUDED'
+WHERE DATA_REFERENCIA = DATE '{{tag_data_referencia}}'
+  AND TABLE_NAME = '{{tag_table_name}}'
+  AND INGEST_PHASE = 'LOADED'

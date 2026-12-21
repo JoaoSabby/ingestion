@@ -1,0 +1,27 @@
+/*
+#' @title Profiling da sessão do servidor Quack
+#'
+#' @description
+#' Liga o profiling na sessão do servidor Quack ligada ao ATTACH do catálogo informado,
+#' com todas as métricas, gravando o JSON no arquivo informado.
+#'
+#' @details
+#' Usado pela `LoggerPipelineStart()`. A sessão do servidor é uma por ATTACH, então cada
+#' worker é medido em separado. A cobertura é SELECT de propósito: a carga chega ao
+#' servidor como INSERT ... SELECT FROM scan_data_from_quack_client(...) e fica no
+#' arquivo; com ALL, o COMMIT seguinte sobrescreveria o perfil da carga.
+#'
+#' @param tag_quack_catalog Catálogo do servidor Quack que executa o comando.
+#' @param tag_profiling_file Caminho do arquivo JSON do profiling no servidor.
+#'
+#' @references
+#' DuckDB 2.0, Profiling. https://duckdb.org/docs/2.0/dev/profiling
+#'
+#' DuckDB 2.0, Quack. https://duckdb.org/docs/2.0/quack/overview
+#'
+#' @md
+#'
+#' @author
+#' {{< include /authors/authors.qmd >}}
+*/
+FROM quack_query_by_name('{{tag_quack_catalog}}', 'CALL enable_profiling(format := ''json'', save_location := ''{{tag_profiling_file}}'', coverage := ''select'', metrics := [''*''])')

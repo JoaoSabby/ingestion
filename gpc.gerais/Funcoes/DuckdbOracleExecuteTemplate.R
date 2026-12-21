@@ -35,7 +35,7 @@
 #' @examples
 #' \dontrun{
 #' DuckdbOracleExecuteTemplate(
-#'   fileTemplate = "oracle_alter_PARTITION_READ_ONLY.sql",
+#'   fileTemplate = "oracle_alter_partition_read_only.sql",
 #'   tagsTemplate = partitionTags
 #' )
 #' }

@@ -10,7 +10,7 @@
 #' registros, e devolve uma linha por coluna do arquivo de dados.
 #'
 #' @details
-#' A leitura usa o template \code{duckdb_select_LAYOUT_FILE.sql}, que já trata os nomes
+#' A leitura usa o template \code{duckdb_query_layout_file.sql}, que já trata os nomes
 #' (sem acento, maiúsculas e sufixo \code{_n} nos repetidos), com a ordem do arquivo
 #' preservada. A validação interrompe a carga quando o layout não tem colunas, quando
 #' as posições saem da sequência \eqn{1, \dots, n}, quando há nomes repetidos,
@@ -53,14 +53,14 @@ LoadSourceLayout <- function(sourceLayoutFile){
 
   # Liga a preservacao da ordem de insercao
   DuckdbExecuteTemplate(
-    fileTemplate = "duckdb_set_PRESERVE_INSERTION_ORDER.sql",
+    fileTemplate = "duckdb_set_preserve_insertion_order.sql",
     tagsTemplate = list(tag_preserve_insertion_order = "TRUE")
   )
 
   # Desliga a preservacao ao sair, mesmo com erro
   on.exit(
     DuckdbExecuteTemplate(
-      fileTemplate = "duckdb_set_PRESERVE_INSERTION_ORDER.sql",
+      fileTemplate = "duckdb_set_preserve_insertion_order.sql",
       tagsTemplate = list(tag_preserve_insertion_order = "FALSE")
     ),
     add = TRUE
@@ -73,7 +73,7 @@ LoadSourceLayout <- function(sourceLayoutFile){
   # sufixo _1, _2, ... em cada ocorrencia de nome repetido; formato das datas no padrao do
   # strptime; QTD TOTAL DE REGISTROS repetida em todas as linhas
   layoutTable <- DuckdbGetQueryTemplate(
-    fileTemplate = "duckdb_select_LAYOUT_FILE.sql",
+    fileTemplate = "duckdb_query_layout_file.sql",
     tagsTemplate = list(
       tag_layout_file_path = sourceLayoutFile$FILE_PATH,
       tag_line_delimiter = intToUtf8(31L)

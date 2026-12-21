@@ -1,0 +1,47 @@
+/*
+#' @title Apontamentos da leitura e da conversão
+#'
+#' @description
+#' Monta a tabela longa de apontamentos `dk.INGESTION.<TABELA>_FINDING`, uma
+#' linha por apontamento: quantidade de campos diferente do layout (`FIELD_COUNT`), falha
+#' de conversão ou casas além da escala (`CONVERSION`) e erro de codificação no texto
+#' (`ENCODING`).
+#'
+#' @details
+#' Usado pela `DetectDataFinding()`. `FIELD_COUNT` vem da tabela de leitura;
+#' `CONVERSION` e `ENCODING` vêm da coluna `LINE_FINDINGS` da tabela tipada, montada na
+#' conversão, sem refazê-la.
+#'
+#' @param tag_table_name Nome da tabela oficial no Oracle, sem schema. Prefixo de
+#'   `<tabela>_SOURCE` e `<tabela>_FINDING`.
+#' @param tag_field_count Quantidade de campos esperada por linha, segundo o layout.
+#'
+#' @references
+#' ISO 8000-8:2015. Data quality, Part 8: Information and data quality
+#' concepts and measuring.
+#'
+#' @md
+#'
+#' @author
+#' {{< include /authors/authors.qmd >}}
+*/
+CREATE OR REPLACE TABLE dk.INGESTION.{{tag_table_name}}_FINDING AS
+-- Linha com quantidade de campos diferente do layout tem so esse apontamento
+SELECT
+  LINE_NUMBER,
+  'FIELD_COUNT' AS RULE,
+  NULL::VARCHAR AS COLUMN_NAME,
+  CAST(FIELD_COUNT AS VARCHAR) AS OBSERVED_VALUE
+FROM dk.INGESTION.{{tag_table_name}}_SOURCE
+WHERE FIELD_COUNT <> {{tag_field_count}}
+UNION ALL
+-- Apontamentos de conversao e de codificacao guardados na tipagem
+SELECT
+  LINE_NUMBER,
+  FINDING.RULE AS RULE,
+  FINDING.COLUMN_NAME AS COLUMN_NAME,
+  FINDING.OBSERVED_VALUE AS OBSERVED_VALUE
+FROM (
+  SELECT LINE_NUMBER, unnest(LINE_FINDINGS) AS FINDING
+  FROM dk.INGESTION.{{tag_table_name}}_TYPE
+)

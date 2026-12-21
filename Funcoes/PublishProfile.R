@@ -287,7 +287,7 @@ PublishProfile <- function(tableStats, tableStructure){
 
   # Le as medidas numa unica passada; atalho: limite de 1000 itens do SELECT, cerca de 70 colunas continuas, dividir a consulta se aparecer tabela maior
   columnMeasures <- DuckdbOracleQueryTemplate(
-    fileTemplate = "oracle_select_PARTITION_COLUMN_MEASURES.sql",
+    fileTemplate = "oracle_query_partition_column_measures.sql",
     tagsTemplate = list(
       tag_table_name = tableStats$TABLE_NAME,
       tag_partition_query = partitionQuery,
@@ -332,7 +332,7 @@ PublishProfile <- function(tableStats, tableStructure){
   # Le as contagens quando ha continuas
   if(nrow(continuousColumns) > 0L){
     outlierCounts <- DuckdbOracleQueryTemplate(
-      fileTemplate = "oracle_select_PARTITION_COLUMN_MEASURES.sql",
+      fileTemplate = "oracle_query_partition_column_measures.sql",
       tagsTemplate = list(
         tag_table_name = tableStats$TABLE_NAME,
         tag_partition_query = partitionQuery,
@@ -416,7 +416,7 @@ PublishProfile <- function(tableStats, tableStructure){
   # Le as contagens numa consulta, um GROUP BY por agrupamento
   if(nrow(frequencyBuckets) > 0L){
     valueFrequencies <- DuckdbOracleQueryTemplate(
-      fileTemplate = "oracle_select_PARTITION_VALUE_FREQUENCY.sql",
+      fileTemplate = "oracle_query_partition_value_frequency.sql",
       tagsTemplate = list(
         tag_frequency_queries = stri_flatten(
           str = with(
@@ -649,14 +649,14 @@ PublishProfile <- function(tableStats, tableStructure){
 
   # Cria a tabela temporaria
   DuckdbExecuteTemplate(
-    fileTemplate = "duckdb_create_TABLE_PROFILE_COLUMN.sql",
+    fileTemplate = "duckdb_create_table_profile_column.sql",
     tagsTemplate = profileTags
   )
 
   # Apaga a tabela temporaria ao sair, com ou sem erro
   on.exit(
     DuckdbExecuteTemplate(
-      fileTemplate = "duckdb_drop_TABLE_PROFILE_COLUMN.sql",
+      fileTemplate = "duckdb_drop_table_profile_column.sql",
       tagsTemplate = profileTags
     ),
     add = TRUE
@@ -681,7 +681,7 @@ PublishProfile <- function(tableStats, tableStructure){
 
   # Colunas com JSON fora do contrato
   invalidCount <- DuckdbGetQueryTemplate(
-    fileTemplate = "duckdb_select_CONTRACT_INVALID.sql",
+    fileTemplate = "duckdb_query_contract_invalid.sql",
     tagsTemplate = list(
       tag_table_name = paste0("dk.main.", tableStats$TABLE_NAME, "_PROFILE_COLUMN"),
       tag_content_column = "PROFILE_CONTENT",
@@ -697,7 +697,7 @@ PublishProfile <- function(tableStats, tableStructure){
   ## Apaga o perfil do mes gravado por execucao anterior
   LoggerPipelineBlock("Apaga o perfil do mes gravado por execucao anterior")
   DuckdbOracleExecuteTemplate(
-    fileTemplate = "oracle_delete_DQ_PROFILE.sql",
+    fileTemplate = "oracle_delete_dq_profile.sql",
     tagsTemplate = list(
       tag_data_referencia = as.character(tableStats$DATA_REFERENCIA),
       tag_table_name = tableStats$TABLE_NAME

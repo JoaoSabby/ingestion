@@ -1,0 +1,25 @@
+/*
+#' @title Contagem de linhas da partição
+#'
+#' @description
+#' Conta as linhas da partição da tabela oficial em que a carga foi gravada.
+#'
+#' @details
+#' Usado pela `ReconcileTableOracle()` na conferência R3 e pela
+#' `CheckLoadedPartitionOracle()`, que conta o mês por `WHERE DATA_REFERENCIA = DATE ...`.
+#'
+#' @param tag_table_name Nome da tabela oficial no Oracle, sem schema.
+#' @param tag_partition_query Cláusula `PARTITION FOR (...)`, `WHERE` ou `PARTITION
+#'   (P_ALL)`.
+#'
+#' @references
+#' Oracle (2024). Database VLDB and Partitioning Guide 19c.
+#' https://docs.oracle.com/en/database/oracle/oracle-database/19/vldbg/
+#'
+#' @md
+#'
+#' @author
+#' {{< include /authors/authors.qmd >}}
+*/
+SELECT COUNT(*) AS N_ROWS
+FROM {{tag_table_name}} {{tag_partition_query}}

@@ -17,7 +17,7 @@
 #'
 #' Quando \code{\link{CheckLoadedPartitionOracle}} encontrou a partição do mês já carregada,
 #' o manifesto em `LOADED` não é reaberto: só recebe a execução corrente
-#' (`oracle_update_DI_INGEST_MANIFEST_RUN.sql`), e a evidência da carga anterior fica
+#' (`oracle_update_DI_INGEST_MANIFEST_run.sql`), e a evidência da carga anterior fica
 #' preservada até a \code{\link{PublishManifest}} gravar `REGISTERED`.
 #'
 #' @section Flow Chart:
@@ -76,7 +76,7 @@ CreateManifest <- function(workSchema, loadedPartition){
 
   # Particao ja carregada: preserva a fase LOADED e as contagens da carga anterior
   if(loadedPartition$LOADED_PARTITION){
-    manifestTemplate <- "oracle_update_DI_INGEST_MANIFEST_RUN.sql"
+    manifestTemplate <- "oracle_update_DI_INGEST_MANIFEST_run.sql"
   }
 
   # Grava o manifesto

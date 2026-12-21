@@ -1,0 +1,38 @@
+/*
+#' @title Manifesto na fase EXTRACTED
+#'
+#' @description
+#' Grava no manifesto da tabela no mês a origem extraída (ZIP, TXT, hashes SHA-256 e
+#' tamanho) e passa a fase de `STARTED` para `EXTRACTED`.
+#'
+#' @details
+#' Usado pela `ExtractSourceDataFile()`. Os textos chegam com as aspas simples já
+#' escapadas.
+#'
+#' @param tag_data_referencia Data de referência da carga, no formato `AAAA-MM-DD`.
+#' @param tag_table_name Nome da tabela oficial no Oracle, sem schema.
+#' @param tag_source_zip Nome do arquivo ZIP recebido.
+#' @param tag_zip_sha256 SHA-256 do arquivo ZIP.
+#' @param tag_source_file Nome do arquivo texto extraído do ZIP.
+#' @param tag_file_sha256 SHA-256 do arquivo texto.
+#' @param tag_file_size_bytes Tamanho do arquivo texto, em bytes.
+#'
+#' @references
+#' NIST (2015). FIPS PUB 180-4: Secure Hash Standard (SHS).
+#' https://doi.org/10.6028/NIST.FIPS.180-4
+#'
+#' @md
+#'
+#' @author
+#' {{< include /authors/authors.qmd >}}
+*/
+UPDATE DI_INGEST_MANIFEST
+SET INGEST_PHASE = 'EXTRACTED',
+  SOURCE_ZIP = '{{tag_source_zip}}',
+  ZIP_SHA256 = '{{tag_zip_sha256}}',
+  SOURCE_FILE = '{{tag_source_file}}',
+  FILE_SHA256 = '{{tag_file_sha256}}',
+  FILE_SIZE_BYTES = {{tag_file_size_bytes}}
+WHERE DATA_REFERENCIA = DATE '{{tag_data_referencia}}'
+  AND TABLE_NAME = '{{tag_table_name}}'
+  AND INGEST_PHASE = 'STARTED'

@@ -63,7 +63,7 @@ DetectDataFinding <- function(dataType, columnMapping){
     "Cria a tabela longa de apontamentos: quantidade de campos da leitura e apontamentos da tipagem"
   )
   DuckdbExecuteTemplate(
-    fileTemplate = "duckdb_create_TABLE_DATA_FINDING.sql",
+    fileTemplate = "duckdb_create_table_data_finding.sql",
     quackCatalog = "dk",
     tagsTemplate = list(
       tag_table_name = dataType$TABLE_NAME,

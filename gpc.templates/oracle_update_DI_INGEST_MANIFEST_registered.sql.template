@@ -1,0 +1,33 @@
+/*
+#' @title Registro do mês já carregado no manifesto
+#'
+#' @description
+#' Passa o manifesto da tabela no mês da fase `LOADED` para `REGISTERED`, quando a
+#' partição já estava no Oracle e a execução só gravou selo, estatísticas e perfil.
+#'
+#' @details
+#' Usado pela `PublishManifest()` quando `CheckLoadedPartitionOracle()` dispensou a carga.
+#' A fase `REGISTERED` guarda só `LOADED_ROW_COUNT`, com as linhas da partição; as demais
+#' contagens ficam nulas (`CK_DI_INGEST_MANIFEST_INGEST_PHASE_ROW_COUNT`).
+#'
+#' @param tag_data_referencia Data de referência da carga, no formato `AAAA-MM-DD`.
+#' @param tag_table_name Nome da tabela oficial no Oracle, sem schema.
+#' @param tag_loaded_row_count Linhas gravadas na tabela oficial.
+#'
+#' @references
+#' Nenhuma referência verificável identificada.
+#'
+#' @md
+#'
+#' @author
+#' {{< include /authors/authors.qmd >}}
+*/
+UPDATE DI_INGEST_MANIFEST
+SET INGEST_PHASE = 'REGISTERED',
+  TOTAL_ROW_COUNT = NULL,
+  VALID_ROW_COUNT = NULL,
+  REJECTED_ROW_COUNT = NULL,
+  LOADED_ROW_COUNT = {{tag_loaded_row_count}}
+WHERE DATA_REFERENCIA = DATE '{{tag_data_referencia}}'
+  AND TABLE_NAME = '{{tag_table_name}}'
+  AND INGEST_PHASE = 'LOADED'

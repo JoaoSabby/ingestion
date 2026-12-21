@@ -1,0 +1,43 @@
+/*
+#' @title Apontamentos das exceções da _STAGE
+#'
+#' @description
+#' Lê no Oracle as linhas da `_STAGE` reprovadas pelas constraints, ligadas
+#' pelo ROWID ao `LINE_NUMBER`, em `dk.INGESTION.<TABELA>_EXCEPTION`, com a regra da
+#' constraint.
+#'
+#' @details
+#' Usado pela `ValidateTableStageOracle()`.
+#'
+#' @param tag_table_name Nome da tabela oficial no Oracle, sem schema. Prefixo de
+#'   `<tabela>_STAGE` e `<tabela>_EXCEPTION`.
+#' @param tag_constraint_rules Regras das restrições do contrato traduzidas em expressões
+#'   SQL, montadas por `ValidateTableStageOracle()`.
+#'
+#' @references
+#' Oracle Database 19c SQL Language Reference: constraint, exceptions_clause. https://docs.oracle.com/en/database/oracle/oracle-database/19/sqlrf/constraint.html
+#'
+#' @md
+#'
+#' @author
+#' {{< include /authors/authors.qmd >}}
+*/
+-- O Quack nao aceita leitura do Oracle junto da tabela de trabalho: as excecoes ficam em tabela propria
+CREATE OR REPLACE TABLE dk.INGESTION.{{tag_table_name}}_EXCEPTION AS
+SELECT
+  CAST(x.LINE_NUMBER AS BIGINT) AS LINE_NUMBER,
+  coalesce(r.ORIGINAL_NAME, r.RULE) AS RULE,
+  r.COLUMN_NAME AS COLUMN_NAME,
+  NULL::VARCHAR AS OBSERVED_VALUE
+FROM oracle_query(
+  'ora',
+  'SELECT DISTINCT s.LINE_NUMBER, x.CONSTRAINT AS CONSTRAINT_NAME
+   FROM {{tag_table_name}}_STAGE s
+   JOIN DI_EXCEPTION_STAGE x ON x.ROW_ID = s.ROWID
+   WHERE x.OWNER = USER AND x.TABLE_NAME = ''{{tag_table_name}}_STAGE'''
+) AS x
+JOIN (
+  VALUES
+  {{tag_constraint_rules}}
+) AS r(CONSTRAINT_NAME, RULE, COLUMN_NAME, ORIGINAL_NAME)
+  ON r.CONSTRAINT_NAME = x.CONSTRAINT_NAME

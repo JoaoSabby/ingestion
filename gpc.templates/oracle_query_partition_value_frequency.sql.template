@@ -1,0 +1,24 @@
+/*
+#' @title Frequências por valor, dia da semana e hora na partição
+#'
+#' @description
+#' Conta, na partição do mês, cada valor não nulo das colunas ENUM e BINARY,
+#' o dia da semana ISO das colunas DATE e a hora das DATE com hora: uma linha por coluna,
+#' agrupamento (`BUCKET_KIND` VALUE, WEEKDAY ou HOUR) e valor (`BUCKET_VALUE`, com
+#' `BUCKET_COUNT`).
+#'
+#' @details
+#' Usado pela `PublishProfile()`.
+#'
+#' @param tag_frequency_queries Um `GROUP BY` por coluna e agrupamento, unidos por `UNION
+#'   ALL`.
+#'
+#' @references
+#' Oracle Database 19c SQL Tuning Guide: Histograms. https://docs.oracle.com/en/database/oracle/oracle-database/19/tgsql/histograms.html
+#'
+#' @md
+#'
+#' @author
+#' {{< include /authors/authors.qmd >}}
+*/
+{{tag_frequency_queries}}

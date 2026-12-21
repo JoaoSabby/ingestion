@@ -15,10 +15,10 @@
 #'    (`oracle_delete_DI_INGEST_AUDIT.sql`); a chave é `(DATA_REFERENCIA, TABLE_NAME,
 #'    LINE_NUMBER)`.
 #' 1. Monta o JSON de cada linha em `dk.INGESTION.<TABELA>_AUDIT`
-#'    (`duckdb_create_TABLE_AUDIT.sql`): `raw_record` e `findings`.
+#'    (`duckdb_create_table_audit.sql`): `raw_record` e `findings`.
 #' 1. Confere todo JSON contra o `payload_schema` de
 #'    `Sources/contract_DI_INGEST_AUDIT_AUDIT_CONTENT.json` pela extensão `json_schema`
-#'    (`duckdb_select_CONTRACT_INVALID.sql`); JSON fora do contrato interrompe.
+#'    (`duckdb_query_contract_invalid.sql`); JSON fora do contrato interrompe.
 #' 1. Grava as linhas com o `ID_DI_INGEST_MANIFEST` (`duckdb_insert_DI_INGEST_AUDIT.sql`).
 #' 1. Conta as rejeitadas (linhas com ao menos um apontamento) e as válidas,
 #'   \eqn{V = T - R}, e confere a auditoria gravada com as rejeitadas.
@@ -67,7 +67,7 @@ PublishAudit <- function(stageExceptions){
   ## Monta o JSON de cada linha com apontamento: registro bruto e apontamentos numerados
   LoggerPipelineBlock("Monta o JSON de cada linha com apontamento: registro bruto e apontamentos numerados")
   DuckdbExecuteTemplate(
-    fileTemplate = "duckdb_create_TABLE_AUDIT.sql",
+    fileTemplate = "duckdb_create_table_audit.sql",
     quackCatalog = "dk",
     tagsTemplate = list(tag_table_name = stageExceptions$TABLE_NAME)
   )
@@ -84,7 +84,7 @@ PublishAudit <- function(stageExceptions){
 
   # Linhas com JSON fora do contrato
   invalidCount <- DuckdbGetQueryTemplate(
-    fileTemplate = "duckdb_select_CONTRACT_INVALID.sql",
+    fileTemplate = "duckdb_query_contract_invalid.sql",
     tagsTemplate = list(
       tag_table_name = paste0("dk.INGESTION.", stageExceptions$TABLE_NAME, "_AUDIT"),
       tag_content_column = "AUDIT_CONTENT",

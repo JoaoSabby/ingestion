@@ -2,12 +2,16 @@
 #' @title Gravação do perfil das colunas
 #'
 #' @description
-#' Grava na `DQ_PROFILE_COLUMN`, pelo catálogo `ora`, o perfil das colunas, com o JSON em BLOB.
+#' Grava na `DQ_PROFILE_COLUMN`, pelo catálogo `ora`, o perfil das colunas,
+#' com o JSON em BLOB.
 #'
 #' @details
 #' Usado pela `PublishProfile()`.
 #'
-#' Tags: `tag_oracle_schema` (`Sys.getenv("ORACLE_DB_NAME")`) e `tag_table_name`.
+#' @param tag_oracle_schema Schema Oracle da `DQ_PROFILE_COLUMN`
+#'   (`Sys.getenv("ORACLE_DB_NAME")`).
+#' @param tag_table_name Nome da tabela oficial no Oracle, sem schema. Prefixo de
+#'   `main.<tabela>_PROFILE_COLUMN`.
 #'
 #' @references
 #' Nenhuma referência verificável identificada.

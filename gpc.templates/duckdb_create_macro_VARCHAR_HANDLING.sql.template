@@ -1,0 +1,32 @@
+/*
+#' @title Macro do tratamento de texto
+#'
+#' @description
+#' Cria, ou recria, no schema de trabalho a macro `VARCHAR_HANDLING`, que
+#' aplica a uma coluna de texto o tratamento aprovado, nesta ordem: `NA`, vazio e `""`
+#' viram nulo; U+FFFD vira espaço; acentuados ficam sem acento e `¹²³` vira `123`;
+#' maiúsculas; caracteres fora da lista aprovada viram espaço; espaços repetidos viram um
+#' e as pontas são aparadas.
+#'
+#' @details
+#' Usado pela `CreateWorkSchema()`, no início do pipeline, e chamado pela `CastDataType()`
+#' em cada coluna `VARCHAR2` e `CHAR` sem annotation `HASH`. Executado no servidor Quack,
+#' onde roda a tipagem; a macro some com o schema no Teardown. O DuckDB expande a macro
+#' dentro da consulta, sem custo a mais por linha.
+#'
+#' Sem tags.
+#'
+#' @references
+#' DuckDB Foundation. CREATE MACRO Statement.
+#' https://duckdb.org/docs/stable/sql/statements/create_macro
+#'
+#' DuckDB Foundation. Text Functions (strip_accents, translate, regexp_replace).
+#' https://duckdb.org/docs/stable/sql/functions/text
+#'
+#' @md
+#'
+#' @author
+#' {{< include /authors/authors.qmd >}}
+*/
+CREATE OR REPLACE MACRO dk.INGESTION.VARCHAR_HANDLING(text_value) AS
+CASE WHEN text_value IN ('NA', '', '""') THEN NULL ELSE trim(regexp_replace(regexp_replace(upper(translate(strip_accents(replace(text_value, chr(65533), ' ')), chr(185) || chr(178) || chr(179), '123')), '[^A-Z0-9 .,/()&'':;%+_*!@#$=<>\[\]{}|\\-]', ' ', 'g'), ' +', ' ', 'g')) END

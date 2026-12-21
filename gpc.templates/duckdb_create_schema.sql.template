@@ -1,0 +1,24 @@
+/*
+#' @title Criação de um schema de trabalho
+#'
+#' @description
+#' Cria, se não existir, o schema informado no catálogo informado e o torna o schema
+#' corrente da conexão.
+#'
+#' @details
+#' Usado pela `CreateWorkSchema()`, no início do pipeline.
+#'
+#' @param tag_catalog Catálogo DuckDB onde o schema é criado.
+#' @param tag_schema Nome do schema de trabalho.
+#'
+#' @references
+#' DuckDB Foundation. CREATE SCHEMA Statement.
+#' https://duckdb.org/docs/sql/statements/create_schema
+#'
+#' @md
+#'
+#' @author
+#' {{< include /authors/authors.qmd >}}
+*/
+CREATE SCHEMA IF NOT EXISTS {{tag_catalog}}.{{tag_schema}};
+USE {{tag_catalog}}.{{tag_schema}};

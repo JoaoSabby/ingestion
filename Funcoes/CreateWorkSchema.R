@@ -11,7 +11,7 @@
 #' @details
 #' Depende do ZIP e da tabela de destino conferidos, de modo que nada é criado antes de as
 #' dependências serem conferidas. O schema é criado pelo template genérico
-#' `duckdb_create_SCHEMA.sql` e apagado, com tudo o que contém, pela
+#' `duckdb_create_schema.sql` e apagado, com tudo o que contém, pela
 #' \code{\link{DropWorkTables}} no Teardown.
 #'
 #' @section Flow Chart:
@@ -47,7 +47,7 @@ CreateWorkSchema <- function(sourceZip, targetTable){
 
   # Schema dk.INGESTION, apagado no Teardown; o USE vale so para a sessao do worker, por isso as tabelas de trabalho sao sempre qualificadas
   DuckdbExecuteTemplate(
-    fileTemplate = "duckdb_create_SCHEMA.sql",
+    fileTemplate = "duckdb_create_schema.sql",
     tagsTemplate = list(
       tag_catalog = "dk",
       tag_schema = "INGESTION"
@@ -59,7 +59,7 @@ CreateWorkSchema <- function(sourceZip, targetTable){
 
   # Criada no servidor Quack, onde roda a tipagem; some com o schema no Teardown
   DuckdbExecuteTemplate(
-    fileTemplate = "duckdb_create_MACRO_VARCHAR_HANDLING.sql",
+    fileTemplate = "duckdb_create_macro_VARCHAR_HANDLING.sql",
     quackCatalog = "dk"
   )
 

@@ -1,0 +1,25 @@
+/*
+#' @title Apontamentos das exceções da _STAGE
+#'
+#' @description
+#' Acrescenta à tabela de apontamentos as linhas da `_STAGE` reprovadas pelas constraints,
+#' gravadas antes em `dk.INGESTION.<TABELA>_EXCEPTION`.
+#'
+#' @details
+#' Usado pela `ValidateTableStageOracle()`, executado no servidor Quack, pois lê e grava o
+#' catálogo `dk`.
+#'
+#' @param tag_table_name Nome da tabela oficial no Oracle, sem schema. Prefixo de
+#'   `<tabela>_EXCEPTION` e `<tabela>_FINDING`.
+#'
+#' @references
+#' Nenhuma referência verificável identificada.
+#'
+#' @md
+#'
+#' @author
+#' {{< include /authors/authors.qmd >}}
+*/
+INSERT INTO dk.INGESTION.{{tag_table_name}}_FINDING
+SELECT LINE_NUMBER, RULE, COLUMN_NAME, OBSERVED_VALUE
+FROM dk.INGESTION.{{tag_table_name}}_EXCEPTION

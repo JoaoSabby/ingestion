@@ -1,0 +1,23 @@
+/*
+#' @title Consulta nativa ao Oracle pelo DuckDB
+#'
+#' @description
+#' Executa no Oracle, pela conexão `ora`, a consulta informada como literal, e devolve o
+#' resultado como tabela.
+#'
+#' @details
+#' Usado pela `DuckdbOracleQuery()`, que escapa as aspas simples da consulta.
+#'
+#' @param tag_query_literal Consulta Oracle com as aspas simples duplicadas, enviada por
+#'   `oracle_query()`.
+#'
+#' @references
+#' Nenhuma referência verificável identificada.
+#'
+#' @md
+#'
+#' @author
+#' {{< include /authors/authors.qmd >}}
+*/
+SELECT *
+FROM oracle_query('ora', '{{tag_query_literal}}')

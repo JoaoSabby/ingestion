@@ -8,7 +8,7 @@
 #' modo de carga e a última execução, e acrescenta o mês de referência.
 #'
 #' @details
-#' A leitura usa o template \code{oracle_select_DI_INGEST_MANIFEST_HISTORY.sql}; o
+#' A leitura usa o template \code{oracle_query_DI_INGEST_MANIFEST_history.sql}; o
 #' manifesto é único por \code{(DATA_REFERENCIA, TABLE_NAME)}. O mês (\code{MONTH}, no
 #' formato \code{AAAA-MM}) vai para o título do relatório. As contagens de linhas viram
 #' número, porque servem só à exibição.
@@ -37,7 +37,7 @@ ReadIngestManifests <- function(){
 
   ## Le o manifesto de cada tabela em cada mes, com a execucao que o atualizou por ultimo
   ingestManifests <- DuckdbOracleQueryTemplate(
-    fileTemplate = "oracle_select_DI_INGEST_MANIFEST_HISTORY.sql",
+    fileTemplate = "oracle_query_DI_INGEST_MANIFEST_history.sql",
     logger = FALSE
   ) |>
     as_tibble()

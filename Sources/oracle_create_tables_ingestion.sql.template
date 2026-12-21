@@ -1,0 +1,78 @@
+/*
+#' @title Recriação das tabelas de controle da ingestão no Oracle
+#'
+#' @description
+#' Apaga, sem passar pela lixeira, as tabelas de controle da ingestão no
+#' schema da conexão e as cria de novo com os scripts de criação de `Sources`, para
+#' alinhar o banco à versão atual das DDL.
+#'
+#' @details
+#' Script de instalação, executado no SQL*Plus ou no SQLcl fora do pipeline. A tag
+#' 1. Interrompe no primeiro erro (`WHENEVER SQLERROR EXIT FAILURE`).
+#' 1. Apaga as tabelas com `DROP TABLE ... PURGE`, das filhas para as pais:
+#'    `DQ_PROFILE_COLUMN`, `DQ_PROFILE_TABLE`, `DI_INGEST_AUDIT`, `DI_INGEST_MANIFEST`,
+#'    `DI_INGEST_RUN`, `DI_INGEST_MAPPING` e `DI_EXCEPTION_STAGE`. Tabela inexistente
+#'    (ORA-00942) é ignorada; qualquer outro erro interrompe.
+#' 1. Cria as tabelas na ordem inversa, das pais para as filhas, chamando com `@` cada
+#'    script de criação (as visões da `DQ_PROFILE_COLUMN` por último).
+#'
+#' ::: {.callout-warning}
+#' O `PURGE` apaga as linhas de forma definitiva, inclusive o cadastro da
+#' `DI_INGEST_MAPPING` e o histórico de execuções e manifestos. Os scripts de criação não
+#' recarregam dados: exporte o que for preciso antes de executar.
+#' :::
+#'
+#' @param tag_path_sources Pasta `Sources` do projeto, onde ficam os scripts
+#'   `oracle_create_*.sql` chamados por `@`.
+#'
+#' @references
+#' Oracle (2025). Database SQL Language Reference 19c: DROP TABLE.
+#' https://docs.oracle.com/en/database/oracle/oracle-database/19/sqlrf/DROP-TABLE.html
+#'
+#' Oracle (2025). SQL*Plus User's Guide and Reference 19c: WHENEVER SQLERROR.
+#' https://docs.oracle.com/en/database/oracle/oracle-database/19/sqpug/WHENEVER-SQLERROR.html
+#'
+#' @md
+#'
+#' @author
+#' {{< include /authors/authors.qmd >}}
+*/
+
+-- Interrompe o script no primeiro erro
+WHENEVER SQLERROR EXIT FAILURE
+
+-- Apaga as tabelas das filhas para as pais; tabela inexistente e ignorada
+DECLARE
+  v_list_object SYS.ODCIVARCHAR2LIST := SYS.ODCIVARCHAR2LIST(
+    'TABLE DQ_PROFILE_COLUMN PURGE',
+    'TABLE DQ_PROFILE_TABLE PURGE',
+    'TABLE DI_INGEST_AUDIT PURGE',
+    'TABLE DI_INGEST_MANIFEST PURGE',
+    'TABLE DI_INGEST_RUN PURGE',
+    'TABLE DI_INGEST_MAPPING PURGE',
+    'TABLE DI_EXCEPTION_STAGE PURGE'
+  );
+BEGIN
+  FOR v_n_position IN 1 .. v_list_object.COUNT LOOP
+    BEGIN
+      EXECUTE IMMEDIATE 'DROP ' || v_list_object(v_n_position);
+    EXCEPTION
+      WHEN OTHERS THEN
+        -- ORA-00942: tabela inexistente
+        IF SQLCODE <> -942 THEN
+          RAISE;
+        END IF;
+    END;
+  END LOOP;
+END;
+/
+
+-- Cria as tabelas das pais para as filhas
+@{{tag_path_sources}}/oracle_create_DI_EXCEPTION_STAGE.sql
+@{{tag_path_sources}}/oracle_create_DI_INGEST_MAPPING.sql
+@{{tag_path_sources}}/oracle_create_DI_INGEST_RUN.sql
+@{{tag_path_sources}}/oracle_create_DI_INGEST_MANIFEST.sql
+@{{tag_path_sources}}/oracle_create_DI_INGEST_AUDIT.sql
+@{{tag_path_sources}}/oracle_create_DQ_PROFILE_TABLE.sql
+@{{tag_path_sources}}/oracle_create_DQ_PROFILE_COLUMN.sql
+@{{tag_path_sources}}/oracle_create_DQ_PROFILE_COLUMN_VIEWS.sql

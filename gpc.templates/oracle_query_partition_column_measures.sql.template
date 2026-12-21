@@ -1,0 +1,29 @@
+/*
+#' @title Medidas calculadas das colunas na partição
+#'
+#' @description
+#' Calcula numa única passada pela partição do mês as medidas que o
+#' dicionário não traz: extremos de todas as colunas, média, desvio, quantis, zeros e
+#' negativos das contínuas e as contagens das datas.
+#'
+#' @details
+#' Usado pela `PublishProfile()`.
+#'
+#' @param tag_table_name Nome da tabela oficial no Oracle, sem schema.
+#' @param tag_partition_query Restrição à partição lida (cláusula `PARTITION` ou `WHERE`).
+#' @param tag_measure_expressions Expressões das medidas de cada coluna, com apelidos que
+#'   levam o número da coluna.
+#'
+#' @references
+#' Oracle Database 19c SQL Language Reference: PERCENTILE_CONT. https://docs.oracle.com/en/database/oracle/oracle-database/19/sqlrf/PERCENTILE_CONT.html
+#'
+#' @md
+#'
+#' @author
+#' {{< include /authors/authors.qmd >}}
+*/
+-- Leitura da particao em paralelo, com o grau decidido pelo Oracle
+SELECT /*+ PARALLEL */
+  {{tag_measure_expressions}}
+FROM {{tag_table_name}}
+{{tag_partition_query}}

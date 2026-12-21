@@ -11,8 +11,8 @@
 #' @details
 #' | Caminho | Template | Fase |
 #' |---|---|---|
-#' | carga normal | `oracle_update_DI_INGEST_MANIFEST_CONCLUDED.sql` | `LOADED` > `CONCLUDED` |
-#' | partição já carregada | `oracle_update_DI_INGEST_MANIFEST_REGISTERED.sql` | `LOADED` > `REGISTERED` |
+#' | carga normal | `oracle_update_DI_INGEST_MANIFEST_concluded.sql` | `LOADED` > `CONCLUDED` |
+#' | partição já carregada | `oracle_update_DI_INGEST_MANIFEST_registered.sql` | `LOADED` > `REGISTERED` |
 #'
 #' Em `REGISTERED` só `LOADED_ROW_COUNT` fica preenchida, com as linhas da partição
 #' contadas pela \code{\link{CheckLoadedPartitionOracle}}. As duas fases são finais: a
@@ -71,7 +71,7 @@ PublishManifest <- function(profileColumn, loadedPartition){
   ## Grava a fase final no manifesto
   LoggerPipelineBlock("Grava a fase final no manifesto")
   DuckdbOracleExecuteTemplate(
-    fileTemplate = paste0("oracle_update_DI_INGEST_MANIFEST_", ingestPhase, ".sql"),
+    fileTemplate = paste0("oracle_update_DI_INGEST_MANIFEST_", tolower(ingestPhase), ".sql"),
     tagsTemplate = manifestTags
   )
 

@@ -1,0 +1,34 @@
+/*
+#' @title Tabela de trabalho do perfil das colunas
+#'
+#' @description
+#' Cria vazia a tabela `dk.main.<TABELA>_PROFILE_COLUMN`, que recebe o perfil
+#' das colunas montado no R antes da gravação no Oracle.
+#'
+#' @details
+#' Usado pela `PublishProfile()`.
+#'
+#' @param tag_table_name Nome da tabela oficial no Oracle, sem schema. Prefixo da tabela
+#'   `main.<tabela>_PROFILE_COLUMN`.
+#'
+#' @references
+#' DuckDB Foundation. CREATE TABLE Statement. https://duckdb.org/docs/stable/sql/statements/create_table
+#'
+#' @md
+#'
+#' @author
+#' {{< include /authors/authors.qmd >}}
+*/
+CREATE OR REPLACE TABLE dk.main.{{tag_table_name}}_PROFILE_COLUMN (
+  DATA_REFERENCIA            DATE    NOT NULL,
+  TABLE_NAME                 VARCHAR NOT NULL,
+  COLUMN_NAME                VARCHAR NOT NULL,
+  COLUMN_TYPE                VARCHAR NOT NULL,
+  PROFILE_TYPE               VARCHAR NOT NULL,
+  PROFILE_TYPE_SOURCE        VARCHAR NOT NULL,
+  QTD_NULL                   BIGINT  NOT NULL,
+  NULL_PERCENTAGE            DOUBLE  NOT NULL,
+  QTD_DISTINCT               BIGINT  NOT NULL,
+  ID_DI_INGEST_RUN           VARCHAR NOT NULL,
+  PROFILE_CONTENT            VARCHAR NOT NULL
+)

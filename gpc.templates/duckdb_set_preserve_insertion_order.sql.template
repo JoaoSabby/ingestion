@@ -1,0 +1,22 @@
+/*
+#' @title Ordem de inserção na leitura de arquivos
+#'
+#' @description
+#' Liga ou desliga a opção `preserve_insertion_order` do DuckDB.
+#'
+#' @details
+#' Usado pela `LoadSourceData()` e pela `LoadSourceLayout()`: a ordem do arquivo é a
+#' base da numeração das linhas; a opção volta a `FALSE` ao fim da leitura.
+#'
+#' @param tag_preserve_insertion_order `TRUE` ou `FALSE`.
+#'
+#' @references
+#' DuckDB Foundation. Configuration: preserve_insertion_order.
+#' https://duckdb.org/docs/configuration/overview
+#'
+#' @md
+#'
+#' @author
+#' {{< include /authors/authors.qmd >}}
+*/
+SET preserve_insertion_order = {{tag_preserve_insertion_order}}

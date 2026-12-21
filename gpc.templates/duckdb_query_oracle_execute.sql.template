@@ -1,0 +1,22 @@
+/*
+#' @title Execução de um comando no Oracle pelo DuckDB
+#'
+#' @description
+#' Executa no Oracle, pela conexão `ora`, o comando informado como literal, e devolve a
+#' mensagem do resultado.
+#'
+#' @details
+#' Usado pela `DuckdbOracleExecute()`, que escapa as aspas simples do comando.
+#'
+#' @param tag_query_literal Comando Oracle com as aspas simples duplicadas, enviado por
+#'   `oracle_execute()`.
+#'
+#' @references
+#' Nenhuma referência verificável identificada.
+#'
+#' @md
+#'
+#' @author
+#' {{< include /authors/authors.qmd >}}
+*/
+SELECT oracle_execute('ora', '{{tag_query_literal}}') AS RESULT_MESSAGE

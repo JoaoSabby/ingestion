@@ -1,0 +1,224 @@
+/*
+#' @title Perfil base da sessão Oracle (CONFIG_SESSION_OLAP_BASE)
+#'
+#' @description
+#' Cria a procedure `CONFIG_SESSION_OLAP_BASE`, perfil OLAP comum a todas as
+#' sessões: otimizador voltado a throughput, workareas automáticas, resultados exatos,
+#' Result Cache manual, travas de DDL, NLS fixo e paralelismo por hint. É chamado pelos
+#' perfis de gravação (`CONFIG_SESSION_OLAP_WRITE`) e de leitura volumosa
+#' (`CONFIG_SESSION_OLAP_READ`) e é, sozinho, o perfil das operações simples.
+#'
+#' @details
+#' ### Instalação e uso
+#'
+#' - Executar este script uma vez no esquema da aplicação, antes dos perfis. Exige o
+#'   privilégio `CREATE PROCEDURE`. O nome não leva prefixo de esquema e é escrito em
+#'   maiúsculas, como o Oracle o guarda no dicionário (`USER_PROCEDURES`).
+#' - Operação simples: `BEGIN CONFIG_SESSION_OLAP_BASE; END;` logo após conectar.
+#' - Todos os comandos são `ALTER SESSION` e valem só para a sessão que chama a
+#'   procedure. Não há privilégio de DBA envolvido.
+#'
+#' ### Troca de perfil
+#'
+#' Além de definir o perfil OLAP comum, a base desfaz o que os outros perfis acrescentam,
+#' para que a troca de perfil na mesma sessão tenha resultado previsível:
+#'
+#' - `DISABLE PARALLEL DML` (o perfil de gravação liga).
+#' - `PARALLEL_DEGREE_POLICY = MANUAL`: o DOP vem do hint ou da tabela, sem fila de
+#'   instruções (o perfil de leitura liga o Auto DOP).
+#' - `STAR_TRANSFORMATION_ENABLED = FALSE`, `QUERY_REWRITE_INTEGRITY = ENFORCED` e
+#'   `OPTIMIZER_DYNAMIC_SAMPLING = 2` (padrões do 19c; o perfil de leitura altera).
+#'
+#' ### Restrições
+#'
+#' - Alterar o estado do Parallel DML dentro de transação aberta falha com `ORA-12841`.
+#'   Chamar a procedure no início da transação, antes de qualquer DML.
+#' - Pelas extensões `oracle` e `oraduck` do DuckDB, a sessão não persiste entre
+#'   chamadas (pool de sessões ou sessão nova por chamada). Nelas, chamar a procedure
+#'   no mesmo bloco PL/SQL do comando.
+#' - NLS também é definido por variável de ambiente no cliente (`config_hpc_ORACLE.sh`);
+#'   aqui ele é reafirmado para não depender do ambiente.
+#' - `SQL_TRACE` e `ENABLE_DDL_LOGGING` ficaram de fora: sem privilégio de DBA, abortam o
+#'   bloco com `ORA-01031` (o `ENABLE_DDL_LOGGING` já é `FALSE` por padrão).
+#'
+#' @references
+#' - Oracle Database 19c, SQL Language Reference, ALTER SESSION:
+#'   https://docs.oracle.com/en/database/oracle/oracle-database/19/sqlrf/ALTER-SESSION.html
+#' - Oracle Database 19c, Database Reference (parâmetros de inicialização):
+#'   https://docs.oracle.com/en/database/oracle/oracle-database/19/refrn/
+#' - Oracle Database 19c, VLDB and Partitioning Guide (Parallel Execution):
+#'   https://docs.oracle.com/en/database/oracle/oracle-database/19/vldbg/
+#' - Oracle Database 19c, SQL Tuning Guide:
+#'   https://docs.oracle.com/en/database/oracle/oracle-database/19/tgsql/
+#'
+#' @md
+#'
+#' @author
+#' {{< include /authors/authors.qmd >}}
+*/
+CREATE OR REPLACE PROCEDURE CONFIG_SESSION_OLAP_BASE AUTHID DEFINER AS
+BEGIN
+  -- Desliga o Parallel DML, padrao do Oracle.
+  -- Em OLAP a sessao base so consulta; o DML paralelo trava a tabela ate o COMMIT
+  -- (ORA-12838) e fica restrito ao perfil de gravacao, que o liga.
+  -- Tambem desfaz o perfil de gravacao quando a sessao troca de perfil.
+  -- Falha com ORA-12841 se houver transacao aberta.
+  EXECUTE IMMEDIATE 'ALTER SESSION DISABLE PARALLEL DML';
+
+  -- Reafirma Parallel Query, habilitado por padrao.
+  -- Consultas OLAP varrem tabelas inteiras e agregam milhoes de linhas: o paralelismo
+  -- de leitura e o principal ganho de tempo e nao pode depender do spfile ou de logon
+  -- triggers.
+  EXECUTE IMMEDIATE 'ALTER SESSION ENABLE PARALLEL QUERY';
+
+  -- Reafirma Parallel DDL, habilitado por padrao.
+  -- Em OLAP, tabelas de trabalho e agregados nascem por CREATE TABLE AS SELECT e
+  -- indices sao recriados apos cargas; o paralelismo reduz o tempo dessas operacoes.
+  EXECUTE IMMEDIATE 'ALTER SESSION ENABLE PARALLEL DDL';
+
+  -- Grau de paralelismo vindo do hint PARALLEL ou da definicao da tabela.
+  -- Em OLAP o grau e decidido por quem escreve a consulta, sem fila de instrucoes: o
+  -- tempo de execucao fica previsivel. O Auto DOP fica restrito ao perfil de leitura
+  -- volumosa, que o liga.
+  EXECUTE IMMEDIATE 'ALTER SESSION SET PARALLEL_DEGREE_POLICY = MANUAL';
+
+  -- Otimiza o tempo para retornar todas as linhas, priorizando throughput.
+  -- Consultas OLAP consomem o resultado inteiro, nao as primeiras linhas: favorece full
+  -- scans, hash joins e grandes agregacoes em vez de nested loops por indice.
+  EXECUTE IMMEDIATE 'ALTER SESSION SET OPTIMIZER_MODE = ALL_ROWS';
+
+  -- Dimensiona automaticamente as workareas de HASH JOIN, SORT e GROUP BY na PGA, com
+  -- base em PGA_AGGREGATE_TARGET da instancia.
+  -- Em OLAP essas operacoes dominam o tempo; limites manuais (SORT_AREA_SIZE,
+  -- HASH_AREA_SIZE) levariam a uso prematuro de TEMP ou a reserva excessiva de PGA.
+  EXECUTE IMMEDIATE 'ALTER SESSION SET WORKAREA_SIZE_POLICY = AUTO';
+
+  -- Mantem a coleta de estatisticas de execucao no nivel padrao.
+  -- A gestao automatica da PGA, que atende as workareas OLAP, depende deste nivel;
+  -- ALL acrescentaria overhead a cada linha processada e fica para diagnostico pontual
+  -- (hint GATHER_PLAN_STATISTICS).
+  EXECUTE IMMEDIATE 'ALTER SESSION SET STATISTICS_LEVEL = TYPICAL';
+
+  -- Habilita planos adaptativos para decidir o metodo de join durante a execucao.
+  -- Em OLAP a cardinalidade de filtros e joins varia muito entre consultas; o plano
+  -- troca nested loops por hash join e usa a distribuicao PX HYBRID HASH conforme as
+  -- linhas observadas.
+  EXECUTE IMMEDIATE 'ALTER SESSION SET OPTIMIZER_ADAPTIVE_PLANS = TRUE';
+
+  -- Aplica de fato as decisoes adaptativas.
+  -- TRUE apenas registraria as decisoes, mantendo o plano inicial; em OLAP isso
+  -- preservaria um plano ruim para uma cardinalidade mal estimada.
+  EXECUTE IMMEDIATE 'ALTER SESSION SET OPTIMIZER_ADAPTIVE_REPORTING_ONLY = FALSE';
+
+  -- Mantem adaptive statistics desativado, conforme o padrao do 19c.
+  -- Em OLAP o SQL e dinamico e muito variado; reotimizacao automatica, SQL plan
+  -- directives e amostragem adicional aumentam o tempo de parse e a variacao de planos
+  -- entre execucoes da mesma consulta.
+  EXECUTE IMMEDIATE 'ALTER SESSION SET OPTIMIZER_ADAPTIVE_STATISTICS = FALSE';
+
+  -- Mantem dynamic sampling no padrao do 19c (nivel 2).
+  -- Na base OLAP as tabelas tem estatisticas coletadas apos cada carga; amostrar so
+  -- quando faltam estatisticas mantem o parse curto. O nivel 4, para predicados
+  -- correlacionados, fica no perfil de leitura volumosa.
+  EXECUTE IMMEDIATE 'ALTER SESSION SET OPTIMIZER_DYNAMIC_SAMPLING = 2';
+
+  -- Reafirma que os hints declarados no SQL sao considerados pelo otimizador.
+  -- Em OLAP os hints de paralelismo, APPEND e metodo de join dos scripts sao decisoes
+  -- tecnicas explicitas e nao podem ser ignorados por configuracao da instancia.
+  EXECUTE IMMEDIATE 'ALTER SESSION SET OPTIMIZER_IGNORE_HINTS = FALSE';
+
+  -- Reafirma que os hints PARALLEL, NO_PARALLEL e PQ_DISTRIBUTE sao considerados.
+  -- Com PARALLEL_DEGREE_POLICY = MANUAL, o hint e a fonte do grau de paralelismo das
+  -- consultas OLAP; ignorado, a consulta voltaria a executar em serie.
+  EXECUTE IMMEDIATE 'ALTER SESSION SET OPTIMIZER_IGNORE_PARALLEL_HINTS = FALSE';
+
+  -- Mantem neutro o custo de acesso por indice frente ao full table scan.
+  -- Em OLAP o full scan e o acesso dominante; reduzir o custo do indice levaria a
+  -- acessos por ROWID em milhoes de linhas.
+  EXECUTE IMMEDIATE 'ALTER SESSION SET OPTIMIZER_INDEX_COST_ADJ = 100';
+
+  -- Nao presume blocos de indice ja residentes no buffer cache.
+  -- Em OLAP os dados lidos excedem o buffer cache; presumir cache favoreceria nested
+  -- loops e IN-list iterators sem evidencia.
+  EXECUTE IMMEDIATE 'ALTER SESSION SET OPTIMIZER_INDEX_CACHING = 0';
+
+  -- Impede a captura automatica de novos SQL Plan Baselines.
+  -- Em OLAP o SQL dinamico gera textos novos a cada execucao; capturar todos faria
+  -- crescer o SQL Management Base sem ganho.
+  EXECUTE IMMEDIATE 'ALTER SESSION SET OPTIMIZER_CAPTURE_SQL_PLAN_BASELINES = FALSE';
+
+  -- Utiliza SQL Plan Baselines existentes quando houver planos aceitos.
+  -- Consultas OLAP recorrentes com plano aprovado ficam protegidas de regressao apos
+  -- coleta de estatisticas ou atualizacao do banco.
+  EXECUTE IMMEDIATE 'ALTER SESSION SET OPTIMIZER_USE_SQL_PLAN_BASELINES = TRUE';
+
+  -- Utiliza somente estatisticas publicadas na compilacao das consultas.
+  -- Em OLAP o plano deve refletir as estatisticas oficiais; pending statistics ficam
+  -- para sessoes de teste e validacao.
+  EXECUTE IMMEDIATE 'ALTER SESSION SET OPTIMIZER_USE_PENDING_STATISTICS = FALSE';
+
+  -- Desliga a star transformation, padrao do 19c.
+  -- So tem efeito com indices bitmap nas chaves da tabela fato; na base OLAP comum
+  -- apenas encarece o parse. Fica restrita ao perfil de leitura volumosa.
+  EXECUTE IMMEDIATE 'ALTER SESSION SET STAR_TRANSFORMATION_ENABLED = FALSE';
+
+  -- Permite query rewrite para materialized views semanticamente equivalentes.
+  -- Em OLAP, agregados pre-calculados em materialized views evitam reler a tabela
+  -- fato; o otimizador escolhe pelo custo.
+  EXECUTE IMMEDIATE 'ALTER SESSION SET QUERY_REWRITE_ENABLED = TRUE';
+
+  -- Aceita na reescrita somente relacionamentos validados pelo banco.
+  -- Na base OLAP o resultado tem de ser exato; TRUSTED aceitaria declaracoes nao
+  -- validadas e fica restrito ao perfil de leitura volumosa.
+  EXECUTE IMMEDIATE 'ALTER SESSION SET QUERY_REWRITE_INTEGRITY = ENFORCED';
+
+  -- Restringe o Result Cache as consultas com hint RESULT_CACHE ou a tabelas anotadas
+  -- com RESULT_CACHE (MODE FORCE).
+  -- Resultados OLAP sao volumosos e raramente repetidos; inseri-los automaticamente
+  -- ocuparia a SGA e expulsaria resultados uteis.
+  EXECUTE IMMEDIATE 'ALTER SESSION SET RESULT_CACHE_MODE = MANUAL';
+
+  -- Impede o cache de resultados que dependam de objetos remotos (DB links).
+  -- O banco nao detecta mudancas remotas; em OLAP um resultado antigo de dimensao
+  -- remota contaminaria as agregacoes.
+  EXECUTE IMMEDIATE 'ALTER SESSION SET RESULT_CACHE_REMOTE_EXPIRATION = 0';
+
+  -- Compartilha cursores somente entre textos SQL identicos.
+  -- Em OLAP cada consulta processa muitas linhas e o parse e custo pequeno; literais
+  -- preservados permitem que histogramas e Adaptive Cursor Sharing estimem a
+  -- cardinalidade de cada filtro.
+  EXECUTE IMMEDIATE 'ALTER SESSION SET CURSOR_SHARING = EXACT';
+
+  -- Impede a conversao automatica de agregacoes exatas em funcoes aproximadas.
+  -- As agregacoes OLAP alimentam relatorios, metricas e atributos de modelos, que
+  -- precisam de valores exatos e reproduziveis. Chamadas explicitas a APPROX_*
+  -- continuam aproximadas.
+  EXECUTE IMMEDIATE 'ALTER SESSION SET APPROX_FOR_AGGREGATION = FALSE';
+
+  -- Mantem COUNT(DISTINCT) exato, sem conversao para APPROX_COUNT_DISTINCT.
+  -- Cardinalidades de negocio (clientes, contas, produtos) sao metricas OLAP centrais
+  -- e atributos de modelos; o valor aproximado mudaria resultados entre execucoes.
+  EXECUTE IMMEDIATE 'ALTER SESSION SET APPROX_FOR_COUNT_DISTINCT = FALSE';
+
+  -- Mantem PERCENTILE_CONT, PERCENTILE_DISC e MEDIAN exatos.
+  -- Quantis sao medidas OLAP de distribuicao; exatos, garantem a repetibilidade
+  -- numerica para os mesmos dados.
+  EXECUTE IMMEDIATE 'ALTER SESSION SET APPROX_FOR_PERCENTILE = NONE';
+
+  -- Aguarda ate 20 segundos por um DDL lock antes de retornar ORA-00054.
+  -- Processos OLAP concorrentes criam, truncam e apagam tabelas de trabalho; a espera
+  -- curta evita falhas transitorias sem esconder bloqueios longos.
+  EXECUTE IMMEDIATE 'ALTER SESSION SET DDL_LOCK_TIMEOUT = 20';
+
+  -- Padroniza conversoes implicitas de DATE em SQL dinamico.
+  -- Em OLAP as consultas filtram e agrupam por data; um formato fixo evita que a mesma
+  -- consulta mude de resultado conforme o cliente. Literais DATE '...' e binds DATE
+  -- continuam preferiveis.
+  EXECUTE IMMEDIATE q'[ALTER SESSION SET NLS_DATE_FORMAT = 'YYYY-MM-DD HH24:MI:SS']';
+
+  -- Define ponto como separador decimal e virgula como separador de grupo.
+  -- Resultados OLAP trafegam como texto para R, DuckDB e arquivos; o ponto decimal
+  -- evita conversao errada de valores numericos.
+  EXECUTE IMMEDIATE q'[ALTER SESSION SET NLS_NUMERIC_CHARACTERS = '.,']';
+END CONFIG_SESSION_OLAP_BASE;
+/

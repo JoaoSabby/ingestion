@@ -1,0 +1,37 @@
+/*
+#' @title Cópia das linhas sem apontamento para a _STAGE do Oracle
+#'
+#' @description
+#' Copia para `<SCHEMA>.<TABELA>_STAGE` as colunas da tabela tipada
+#' `dk.INGESTION.<TABELA>_TYPE` nas linhas sem apontamento em `<TABELA>_FINDING`, em
+#' direct path pela conexão `ora_bulk` do formato `ORADUCK`.
+#'
+#' @details
+#' Usado pela `CopyTableStageOracle()`, depois da criação da _STAGE vazia. A
+#' seleção roda no servidor Quack pela função `quack_query_by_name()`: o Quack recusa, no
+#' cliente, consulta que lê o `dk` duas vezes.
+#'
+#' @param tag_oracle_schema Schema Oracle de destino do `COPY`
+#'   (`Sys.getenv("ORACLE_DB_NAME")`).
+#' @param tag_table_name Nome da tabela oficial no Oracle, sem schema. Lê
+#'   `INGESTION.<tabela>_TYPE` e grava em `<tabela>_STAGE`.
+#' @param tag_column_names Lista de colunas da cópia, com `LINE_NUMBER`, separadas por
+#'   vírgula.
+#'
+#' @references
+#' DuckDB Foundation. COPY Statement. https://duckdb.org/docs/sql/statements/copy
+#'
+#' @md
+#'
+#' @author
+#' {{< include /authors/authors.qmd >}}
+*/
+COPY (
+  FROM quack_query_by_name('dk', '
+    SELECT {{tag_column_names}}
+    FROM INGESTION.{{tag_table_name}}_TYPE AS t
+    WHERE NOT EXISTS (
+      SELECT 1 FROM INGESTION.{{tag_table_name}}_FINDING AS f WHERE f.LINE_NUMBER = t.LINE_NUMBER
+    )
+  ')
+) TO '{{tag_oracle_schema}}.{{tag_table_name}}_STAGE' (FORMAT ORADUCK, CONNECTION 'ora_bulk')

@@ -1,0 +1,42 @@
+/*
+#' @title Apontamento de chave repetida
+#'
+#' @description
+#' Acrescenta à tabela de apontamentos todas as linhas sem outro apontamento
+#' que repetem a chave única da tabela, com a chave como valor observado.
+#'
+#' @details
+#' Usado pela `ValidateTableBatch()`.
+#'
+#' @param tag_table_name Nome da tabela oficial no Oracle, sem schema. Prefixo de
+#'   `<tabela>_TYPE` e `<tabela>_FINDING`.
+#' @param tag_key_columns Colunas da chave única, separadas por vírgula, usadas no
+#'   `PARTITION BY`.
+#' @param tag_key_text Expressão que concatena os valores da chave em texto, montada por
+#'   `ValidateTableBatch()`.
+#'
+#' @references
+#' Nenhuma referência verificável identificada.
+#'
+#' @md
+#'
+#' @author
+#' {{< include /authors/authors.qmd >}}
+*/
+INSERT INTO dk.INGESTION.{{tag_table_name}}_FINDING
+SELECT
+  LINE_NUMBER,
+  'DUPLICATE_KEY' AS RULE,
+  NULL::VARCHAR AS COLUMN_NAME,
+  KEY_TEXT AS OBSERVED_VALUE
+FROM (
+  SELECT
+    t.LINE_NUMBER,
+    {{tag_key_text}} AS KEY_TEXT,
+    count(*) OVER (PARTITION BY {{tag_key_columns}}) AS KEY_COUNT
+  FROM dk.INGESTION.{{tag_table_name}}_TYPE AS t
+  WHERE NOT EXISTS (
+    SELECT 1 FROM dk.INGESTION.{{tag_table_name}}_FINDING AS f WHERE f.LINE_NUMBER = t.LINE_NUMBER
+  )
+)
+WHERE KEY_COUNT > 1

@@ -1,0 +1,23 @@
+/*
+#' @title Leitura de um arquivo YAML
+#'
+#' @description
+#' Lê um arquivo YAML pela extensão `yaml` do DuckDB, uma linha por documento e uma
+#' coluna por chave.
+#'
+#' @details
+#' Usado pela `ReadYamlFile()`, que carrega a extensão e escapa as aspas simples do
+#' caminho.
+#'
+#' @param tag_yaml_file_path Caminho absoluto do arquivo YAML.
+#'
+#' @references
+#' DuckDB yaml extension. https://duckdb.org/community_extensions/extensions/yaml.html
+#'
+#' @md
+#'
+#' @author
+#' {{< include /authors/authors.qmd >}}
+*/
+SELECT *
+FROM read_yaml('{{tag_yaml_file_path}}')

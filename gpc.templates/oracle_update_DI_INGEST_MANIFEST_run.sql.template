@@ -1,0 +1,28 @@
+/*
+#' @title Execução corrente no manifesto já carregado
+#'
+#' @description
+#' Grava a execução corrente no manifesto da tabela no mês que está em `LOADED`, sem tocar
+#' na fase nem nas contagens.
+#'
+#' @details
+#' Usado pela `CreateManifest()` quando a partição do mês já foi carregada por uma
+#' execução anterior (APPEND). A evidência da carga anterior fica preservada.
+#'
+#' @param tag_data_referencia Data de referência da carga, no formato `AAAA-MM-DD`.
+#' @param tag_table_name Nome da tabela oficial no Oracle, sem schema.
+#' @param tag_ingest_run_id Identificador da execução da ingestão (`ID_DI_INGEST_RUN`).
+#'
+#' @references
+#' Nenhuma referência verificável identificada.
+#'
+#' @md
+#'
+#' @author
+#' {{< include /authors/authors.qmd >}}
+*/
+UPDATE DI_INGEST_MANIFEST
+SET ID_DI_INGEST_RUN = '{{tag_ingest_run_id}}'
+WHERE DATA_REFERENCIA = DATE '{{tag_data_referencia}}'
+  AND TABLE_NAME = '{{tag_table_name}}'
+  AND INGEST_PHASE = 'LOADED'

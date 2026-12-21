@@ -11,9 +11,9 @@
 #' @details
 #' A tabela de exceções é esvaziada mesmo sem constraints, para que exceção de outra
 #' carga não exclua linha desta; cada constraint é habilitada pelo template
-#' \code{oracle_enable_TABLE_STAGE_CONSTRAINT.sql}, seguindo depois de cada violação.
+#' \code{oracle_alter_table_stage_constraint_enable.sql}, seguindo depois de cada violação.
 #' As exceções, ligadas pelo \code{ROWID} ao \code{LINE_NUMBER}, entram na tabela longa
-#' pelo template \code{duckdb_insert_DATA_FINDING_EXCEPTION.sql}, com a regra igual ao
+#' pelo template \code{duckdb_insert_data_finding_exception.sql}, com a regra igual ao
 #' nome da constraint original da oficial ou, nas regras da \code{_STAGE}, a
 #' \code{NOT_NULL}, \code{LENGTH} ou \code{PRECISION}, e a coluna quando a regra tem uma.
 #' As linhas reprovadas são as linhas da \code{_STAGE} com exceção.
@@ -56,7 +56,7 @@ ValidateTableStageOracle <- function(stageTable){
 
   # Esvazia a tabela de excecoes, mesmo sem constraints, e habilita cada constraint com EXCEPTIONS INTO, seguindo depois de cada violacao
   DuckdbOracleExecuteTemplate(
-    fileTemplate = "oracle_enable_TABLE_STAGE_CONSTRAINT.sql",
+    fileTemplate = "oracle_alter_table_stage_constraint_enable.sql",
     tagsTemplate = list(tag_table_name = stageTable$TABLE_NAME)
   )
 
@@ -88,7 +88,7 @@ ValidateTableStageOracle <- function(stageTable){
   if(hasConstraints){
     # Excecoes lidas do Oracle em tabela propria no cliente
     DuckdbExecuteTemplate(
-      fileTemplate = "duckdb_create_TABLE_DATA_EXCEPTION.sql",
+      fileTemplate = "duckdb_create_table_data_exception.sql",
       tagsTemplate = list(
         tag_table_name = stageTable$TABLE_NAME,
         tag_constraint_rules = stri_flatten(
@@ -100,7 +100,7 @@ ValidateTableStageOracle <- function(stageTable){
 
     # Excecoes acrescentadas aos apontamentos no servidor Quack
     DuckdbExecuteTemplate(
-      fileTemplate = "duckdb_insert_DATA_FINDING_EXCEPTION.sql",
+      fileTemplate = "duckdb_insert_data_finding_exception.sql",
       tagsTemplate = list(tag_table_name = stageTable$TABLE_NAME),
       quackCatalog = "dk"
     )

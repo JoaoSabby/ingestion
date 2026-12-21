@@ -12,7 +12,7 @@
 #' As linhas carregadas \eqn{L} vêm do manifesto, gravadas na mesma transação da carga.
 #' No \code{APPEND} vale \eqn{L = V = P}, em que \eqn{V} são as linhas válidas e
 #' \eqn{P} as linhas da partição, contadas pelo template
-#' \code{oracle_select_TABLE_PARTITION_COUNT.sql}. No \code{MERGE}, a linha igual não é
+#' \code{oracle_query_table_partition_count.sql}. No \code{MERGE}, a linha igual não é
 #' tocada, e vale \eqn{L \le V}. Qualquer divergência interrompe a carga com
 #' \code{cli_abort()}.
 #'
@@ -91,7 +91,7 @@ ReconcileTableOracle <- function(insertedTable){
   # No APPEND, conta as linhas da particao do mes no Oracle
   if(insertedTable$LOAD_MODE == "APPEND"){
     partitionRowCount <- DuckdbOracleQueryTemplate(
-      fileTemplate = "oracle_select_TABLE_PARTITION_COUNT.sql",
+      fileTemplate = "oracle_query_table_partition_count.sql",
       tagsTemplate = list(
         tag_table_name = insertedTable$TABLE_NAME,
         tag_partition_query = insertedTable$PARTITION_QUERY

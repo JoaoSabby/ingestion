@@ -1,0 +1,36 @@
+/*
+#' @title Remoção da tabela _STAGE
+#'
+#' @description
+#' Remove a `<TABELA>_STAGE`, se existir, ao fim da carga.
+#'
+#' @details
+#' Bloco PL/SQL único, executado por `DuckdbOracleExecuteTemplate()` na
+#' `DropWorkTables()`, na Teardown. A conferência em `USER_TABLES` permite repetir o
+#' passo e tolera a _STAGE inexistente.
+#'
+#' @param tag_table_name Nome da tabela oficial no Oracle, sem schema. Prefixo da
+#'   `<tabela>_STAGE`.
+#'
+#' @references
+#' Oracle Database SQL Language Reference 19c: DROP TABLE.
+#' \url{https://docs.oracle.com/en/database/oracle/oracle-database/19/sqlrf/DROP-TABLE.html}
+#'
+#' @md
+#'
+#' @author
+#' {{< include /authors/authors.qmd >}}
+*/
+DECLARE
+  v_n_table NUMBER;
+BEGIN
+  -- Perfil OLAP comum da sessao, no proprio bloco porque a sessao do pool nao guarda o estado
+  CONFIG_SESSION_OLAP_BASE;
+  -- Remove a _STAGE somente se ela existir
+  SELECT COUNT(*) INTO v_n_table
+  FROM USER_TABLES
+  WHERE TABLE_NAME = '{{tag_table_name}}_STAGE';
+  IF v_n_table > 0 THEN
+    EXECUTE IMMEDIATE 'DROP TABLE {{tag_table_name}}_STAGE PURGE';
+  END IF;
+END;

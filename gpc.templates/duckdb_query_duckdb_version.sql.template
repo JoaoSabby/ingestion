@@ -1,0 +1,19 @@
+/*
+#' @title Versão do DuckDB
+#'
+#' @description
+#' Lê a versão do DuckDB que executa as consultas.
+#'
+#' @details
+#' Template sem placeholders, lido como está por `TemplateRead()`.
+#'
+#' @references
+#' DuckDB. Utility Functions: version().
+#' https://duckdb.org/docs/stable/sql/functions/utility.html
+#'
+#' @md
+#'
+#' @author
+#' {{< include /authors/authors.qmd >}}
+*/
+SELECT version() AS DUCKDB_VERSION

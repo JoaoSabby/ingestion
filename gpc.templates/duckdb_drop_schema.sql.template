@@ -1,0 +1,21 @@
+/*
+#' @title Remoção de um schema de trabalho
+#'
+#' @description
+#' Remove, se existir, o schema informado com todas as suas tabelas.
+#'
+#' @details
+#' Usado pela `ExtractSourceDataFile()` (arquivo igual) e pela `DropWorkTables()`.
+#'
+#' @param tag_catalog Catálogo DuckDB que contém o schema.
+#' @param tag_schema Nome do schema de trabalho removido com `CASCADE`.
+#'
+#' @references
+#' DuckDB Foundation. DROP Statement. https://duckdb.org/docs/sql/statements/drop
+#'
+#' @md
+#'
+#' @author
+#' {{< include /authors/authors.qmd >}}
+*/
+DROP SCHEMA IF EXISTS {{tag_catalog}}.{{tag_schema}} CASCADE;

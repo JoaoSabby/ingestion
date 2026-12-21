@@ -10,12 +10,12 @@
 #' @details
 #' O tipo de perfil vem da \code{\link{ReadTableStructureOracle}}. No APPEND, as colunas de
 #' texto com tipo inferido (sem annotation, CHECK, `HASH` ou `ID`) são lidas numa única
-#' passada pela partição do mês (`oracle_select_TABLE_APPROX_DISTINCT.sql`): com até
+#' passada pela partição do mês (`oracle_query_table_approx_distinct.sql`): com até
 #' `enum_max_distinct` distintos aproximados viram ENUM, e com exatamente dois distintos
 #' S/N, Y/N ou 0/1 viram BINARY; sem valores seguem NONE. A inferência funciona também
 #' quando o mês já tinha sido carregado, porque lê a partição, e não o TXT.
 #'
-#' A coleta usa `oracle_gather_TABLE_STATS.sql` (incremental, `AUTO_SAMPLE_SIZE`,
+#' A coleta usa `oracle_gather_table_stats.sql` (incremental, `AUTO_SAMPLE_SIZE`,
 #' granularidade `AUTO`), com `method_opt` igual a `FOR ALL COLUMNS SIZE 1` mais
 #' `FOR COLUMNS SIZE 2048 <colunas ENUM e BINARY>`.
 #'
@@ -88,7 +88,7 @@ GatherTableStatsOracle <- function(sealedTable, tableStructure){
   # Le a particao do mes
   if(hasInferredColumns){
     distinctValues <- DuckdbOracleQueryTemplate(
-      fileTemplate = "oracle_select_TABLE_APPROX_DISTINCT.sql",
+      fileTemplate = "oracle_query_table_approx_distinct.sql",
       tagsTemplate = list(
         tag_table_name = sealedTable$TABLE_NAME,
         tag_partition_query = paste0("WHERE DATA_REFERENCIA = DATE '", sealedTable$DATA_REFERENCIA, "'"),
@@ -167,7 +167,7 @@ GatherTableStatsOracle <- function(sealedTable, tableStructure){
 
   # Coleta as estatisticas da tabela
   DuckdbOracleExecuteTemplate(
-    fileTemplate = "oracle_gather_TABLE_STATS.sql",
+    fileTemplate = "oracle_gather_table_stats.sql",
     tagsTemplate = list(
       tag_table_name = sealedTable$TABLE_NAME,
       tag_method_opt = methodOpt

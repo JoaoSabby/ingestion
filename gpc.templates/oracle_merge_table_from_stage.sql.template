@@ -1,0 +1,129 @@
+/*
+#' @title Carga MERGE da _STAGE na tabela oficial
+#'
+#' @description
+#' Bloco PL/SQL que atualiza pela chave única as linhas que mudaram e insere as novas na
+#' partição `P_ALL` da tabela oficial, em uma única transação, com limite de rejeição,
+#' DML Error Logging e registro no manifesto.
+#'
+#' @details
+#' Usado pela `InsertTableOracle()` no modo `MERGE`. Nunca remove linha. As etapas seguem
+#' as do APPEND: fase `VALIDATED` com as contagens, limite de rejeição, abertura da
+#' partição selada, `MERGE` em paralelo das linhas sem exceção com erro de linha na
+#' `ERR$`, desfazer quando há linha na `ERR$` e fase `LOADED` com as linhas inseridas e
+#' atualizadas. Em qualquer erro, desfaz o MERGE, devolve o selo anterior e repassa o
+#' erro.
+#'
+#' @param tag_table_name Nome da tabela oficial no Oracle, sem schema.
+#' @param tag_data_referencia Data de referência da carga, no formato `AAAA-MM-DD`.
+#' @param tag_ingest_run_id Identificador da execução da ingestão (`ID_DI_INGEST_RUN`).
+#' @param tag_total_row_count Total de linhas da entrega.
+#' @param tag_valid_row_count Linhas válidas da entrega.
+#' @param tag_rejected_row_count Linhas rejeitadas da entrega.
+#' @param tag_rejected_pct Percentual de linhas rejeitadas, para a mensagem de erro.
+#' @param tag_max_rejected_pct Percentual máximo de rejeição aceito.
+#' @param tag_partition_name Partição de destino da carga (`P_ALL`).
+#' @param tag_error_table Tabela `ERR$` do DML Error Logging.
+#' @param tag_column_names Colunas da carga, separadas por vírgula.
+#' @param tag_merge_condition Condição do `ON`, com as colunas da chave única.
+#' @param tag_merge_update Cláusula `WHEN MATCHED THEN UPDATE` das colunas que mudaram, ou
+#'   vazio.
+#' @param tag_merge_values Valores do `INSERT` (`s.<coluna>`), separados por vírgula.
+#'
+#' @references
+#' Oracle (2024). Database SQL Language Reference 19c: MERGE.
+#' https://docs.oracle.com/en/database/oracle/oracle-database/19/sqlrf/MERGE.html
+#'
+#' @md
+#'
+#' @author
+#' {{< include /authors/authors.qmd >}}
+*/
+DECLARE
+  v_text_read_only USER_TAB_PARTITIONS.READ_ONLY%TYPE := 'NO';
+  v_n_loaded NUMBER;
+  v_n_error NUMBER;
+BEGIN
+  -- Perfil de gravacao da sessao (base + Parallel DML), antes de qualquer DML e no proprio
+  -- bloco porque a sessao do pool nao guarda o estado
+  CONFIG_SESSION_OLAP_WRITE;
+  -- Registra a validacao da entrega com as contagens; fica gravada mesmo se a carga parar
+  UPDATE DI_INGEST_MANIFEST
+  SET INGEST_PHASE = 'VALIDATED',
+    TOTAL_ROW_COUNT = {{tag_total_row_count}},
+    VALID_ROW_COUNT = {{tag_valid_row_count}},
+    REJECTED_ROW_COUNT = {{tag_rejected_row_count}}
+  WHERE DATA_REFERENCIA = DATE '{{tag_data_referencia}}'
+    AND TABLE_NAME = '{{tag_table_name}}'
+    AND INGEST_PHASE = 'EXTRACTED';
+  IF SQL%ROWCOUNT <> 1 THEN
+    RAISE_APPLICATION_ERROR(-20001, 'Manifesto de {{tag_table_name}} em {{tag_data_referencia}} fora da fase EXTRACTED.');
+  END IF;
+  COMMIT;
+  -- Para a carga quando as linhas rejeitadas passam do limite
+  IF {{tag_rejected_row_count}} * 100 > {{tag_max_rejected_pct}} * {{tag_total_row_count}} THEN
+    RAISE_APPLICATION_ERROR(-20002, 'Tabela {{tag_table_name}} com {{tag_rejected_row_count}} de '
+      || '{{tag_total_row_count}} linhas rejeitadas ({{tag_rejected_pct}}%), acima do limite de '
+      || '{{tag_max_rejected_pct}}%; detalhes na DI_INGEST_AUDIT.');
+  END IF;
+  -- Estado da particao com o nome dado pela selagem; particao ainda nao selada fica NO
+  SELECT NVL(MAX(READ_ONLY), 'NO') INTO v_text_read_only
+  FROM USER_TAB_PARTITIONS
+  WHERE TABLE_NAME = '{{tag_table_name}}'
+    AND PARTITION_NAME = '{{tag_partition_name}}';
+  -- Abre para escrita a particao selada em carga anterior
+  IF v_text_read_only = 'YES' THEN
+    EXECUTE IMMEDIATE
+      q'[ALTER TABLE {{tag_table_name}} MODIFY PARTITION {{tag_partition_name}} READ WRITE]';
+  END IF;
+  -- Atualiza pela chave unica as linhas que mudaram e insere as novas em direct path, em
+  -- paralelo no grau decidido pelo Oracle para a leitura, o join e a escrita, a partir das
+  -- linhas da _STAGE sem excecao; nunca remove linha; erro de linha vai para a ERR$
+  -- marcado com o manifesto
+  MERGE /*+ ENABLE_PARALLEL_DML APPEND PARALLEL */
+  INTO {{tag_table_name}} t
+  USING (
+    SELECT {{tag_column_names}}
+    FROM {{tag_table_name}}_STAGE s
+    WHERE NOT EXISTS (
+      SELECT 1 FROM DI_EXCEPTION_STAGE x
+      WHERE x.OWNER = USER AND x.TABLE_NAME = '{{tag_table_name}}_STAGE'
+        AND x.ROW_ID = s.ROWID
+    )
+  ) s
+  ON ({{tag_merge_condition}})
+  {{tag_merge_update}}
+  WHEN NOT MATCHED THEN
+    INSERT ({{tag_column_names}})
+    VALUES ({{tag_merge_values}})
+  LOG ERRORS INTO {{tag_error_table}} ('{{tag_ingest_run_id}}') REJECT LIMIT UNLIMITED;
+  v_n_loaded := SQL%ROWCOUNT;
+  -- Desfaz a carga quando alguma linha caiu na ERR$, defeito que as validacoes deveriam pegar
+  SELECT COUNT(*) INTO v_n_error
+  FROM {{tag_error_table}}
+  WHERE ORA_ERR_TAG$ = '{{tag_ingest_run_id}}';
+  IF v_n_error > 0 THEN
+    RAISE_APPLICATION_ERROR(-20004, 'Tabela {{tag_table_name}} com ' || v_n_error
+      || ' linhas na {{tag_error_table}} (tag {{tag_ingest_run_id}}); carga desfeita.');
+  END IF;
+  -- Registra a carga com as linhas inseridas e atualizadas, na mesma transacao do MERGE
+  UPDATE DI_INGEST_MANIFEST
+  SET INGEST_PHASE = 'LOADED',
+    LOADED_ROW_COUNT = v_n_loaded
+  WHERE DATA_REFERENCIA = DATE '{{tag_data_referencia}}'
+    AND TABLE_NAME = '{{tag_table_name}}'
+    AND INGEST_PHASE = 'VALIDATED';
+  IF SQL%ROWCOUNT <> 1 THEN
+    RAISE_APPLICATION_ERROR(-20005, 'Manifesto de {{tag_table_name}} em {{tag_data_referencia}} não passou para LOADED.');
+  END IF;
+  COMMIT;
+EXCEPTION
+  WHEN OTHERS THEN
+    -- Desfaz o MERGE, devolve o selo anterior e repassa o erro
+    ROLLBACK;
+    IF v_text_read_only = 'YES' THEN
+      EXECUTE IMMEDIATE
+        q'[ALTER TABLE {{tag_table_name}} MODIFY PARTITION {{tag_partition_name}} READ ONLY]';
+    END IF;
+    RAISE;
+END;

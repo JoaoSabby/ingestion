@@ -1,0 +1,34 @@
+/*
+#' @title Conclusão do manifesto com arquivo igual
+#'
+#' @description
+#' Conclui o manifesto da tabela no mês, em `EXTRACTED`, copiando as contagens do último
+#' manifesto concluído da tabela, que tem o mesmo `FILE_SHA256`.
+#'
+#' @details
+#' Usado pela `ExtractSourceDataFile()` no modo MERGE, quando o TXT é igual ao da última
+#' entrega concluída: nada é carregado.
+#'
+#' @param tag_data_referencia Data de referência da carga, no formato `AAAA-MM-DD`.
+#' @param tag_table_name Nome da tabela oficial no Oracle, sem schema.
+#' @param tag_last_manifest_id Identificador do último manifesto do mesmo arquivo, de onde
+#'   vêm os dados copiados.
+#'
+#' @references
+#' Nenhuma referência verificável identificada.
+#'
+#' @md
+#'
+#' @author
+#' {{< include /authors/authors.qmd >}}
+*/
+UPDATE DI_INGEST_MANIFEST m
+SET (TOTAL_ROW_COUNT, VALID_ROW_COUNT, REJECTED_ROW_COUNT, LOADED_ROW_COUNT) = (
+    SELECT o.TOTAL_ROW_COUNT, o.VALID_ROW_COUNT, o.REJECTED_ROW_COUNT, o.LOADED_ROW_COUNT
+    FROM DI_INGEST_MANIFEST o
+    WHERE o.ID_DI_INGEST_MANIFEST = {{tag_last_manifest_id}}
+  ),
+  INGEST_PHASE = 'CONCLUDED'
+WHERE m.DATA_REFERENCIA = DATE '{{tag_data_referencia}}'
+  AND m.TABLE_NAME = '{{tag_table_name}}'
+  AND m.INGEST_PHASE = 'EXTRACTED'

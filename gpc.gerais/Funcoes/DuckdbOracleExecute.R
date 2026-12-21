@@ -76,7 +76,7 @@ DuckdbOracleExecute <- function(querySQL, logger = TRUE){
 
   # Mensagem devolvida pela extensao
   resultMessage <- DuckdbGetQueryTemplate(
-    fileTemplate = "duckdb_select_ORACLE_EXECUTE.sql",
+    fileTemplate = "duckdb_query_oracle_execute.sql",
     tagsTemplate = list(tag_query_literal = queryLiteral),
     logger = FALSE
   )$RESULT_MESSAGE

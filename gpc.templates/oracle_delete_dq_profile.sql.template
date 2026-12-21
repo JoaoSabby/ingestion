@@ -1,0 +1,32 @@
+/*
+#' @title Remoção do perfil do mês da tabela
+#'
+#' @description
+#' Apaga o perfil da tabela no mês, colunas e tabela mãe, gravado por uma
+#' execução anterior.
+#'
+#' @details
+#' Usado pela `PublishProfile()`.
+#'
+#' @param tag_data_referencia Data de referência da carga, no formato `AAAA-MM-DD`.
+#' @param tag_table_name Nome da tabela oficial no Oracle, sem schema.
+#'
+#' @references
+#' Nenhuma referência verificável identificada.
+#'
+#' @md
+#'
+#' @author
+#' {{< include /authors/authors.qmd >}}
+*/
+BEGIN
+  -- Perfil OLAP comum da sessao, no proprio bloco porque a sessao do pool nao guarda o estado
+  CONFIG_SESSION_OLAP_BASE;
+  DELETE FROM DQ_PROFILE_COLUMN
+  WHERE DATA_REFERENCIA = DATE '{{tag_data_referencia}}'
+    AND TABLE_NAME = '{{tag_table_name}}';
+  DELETE FROM DQ_PROFILE_TABLE
+  WHERE DATA_REFERENCIA = DATE '{{tag_data_referencia}}'
+    AND TABLE_NAME = '{{tag_table_name}}';
+  COMMIT;
+END;

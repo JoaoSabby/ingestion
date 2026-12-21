@@ -35,7 +35,7 @@
 #' @examples
 #' \dontrun{
 #' partitionCount <- DuckdbOracleQueryTemplate(
-#'   fileTemplate = "oracle_select_TABLE_PARTITION_COUNT.sql",
+#'   fileTemplate = "oracle_query_table_partition_count.sql",
 #'   tagsTemplate = list(tag_table_name = "TST_CONTA", tag_partition_query = "")
 #' )
 #' }

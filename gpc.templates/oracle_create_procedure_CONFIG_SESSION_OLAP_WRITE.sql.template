@@ -1,0 +1,66 @@
+/*
+#' @title Perfil de gravação da sessão Oracle (CONFIG_SESSION_OLAP_WRITE)
+#'
+#' @description
+#' Cria a procedure `CONFIG_SESSION_OLAP_WRITE`, que aplica o perfil base e liga o
+#' Parallel DML, para cargas em direct path (`INSERT` com hint `APPEND`), `MERGE` e
+#' `CREATE TABLE AS SELECT` em paralelo.
+#'
+#' @details
+#' ### Fluxo
+#'
+#' ```text
+#' conexão aberta, sem transação
+#'   │
+#'   ▼
+#' CONFIG_SESSION_OLAP_WRITE
+#'   │
+#'   ├──► CONFIG_SESSION_OLAP_BASE ── estado neutro (NLS, otimizador, cache, travas)
+#'   │
+#'   └──► ENABLE PARALLEL DML ───── único acréscimo do perfil
+#'   │
+#'   ▼
+#' INSERT com hints APPEND e PARALLEL · MERGE · CTAS
+#'   │
+#'   ▼
+#' COMMIT ── só então a sessão lê a tabela carregada (ORA-12838)
+#' ```
+#'
+#' ### Instalação e uso
+#'
+#' - Executar depois de `oracle_create_procedure_CONFIG_SESSION_OLAP_BASE.sql.template`, no mesmo esquema.
+#' - ROracle: `BEGIN CONFIG_SESSION_OLAP_WRITE; END;` antes da carga, na mesma conexão.
+#' - Extensões `oracle` e `oraduck`: chamar no início do bloco PL/SQL do próprio
+#'   comando, pois a sessão não persiste entre chamadas:
+#'   `BEGIN CONFIG_SESSION_OLAP_WRITE; INSERT ...; COMMIT; END;`.
+#' - O hint `ENABLE_PARALLEL_DML` no próprio `INSERT` dispensa este perfil para o
+#'   paralelismo, mas não aplica a base.
+#'
+#' ### Restrições
+#'
+#' - Falha com `ORA-12841` se chamada com transação aberta.
+#' - Depois de DML paralelo ou direct path, a mesma sessão só lê ou altera a tabela
+#'   após `COMMIT` ou `ROLLBACK` (`ORA-12838`).
+#'
+#' @references
+#' - Oracle Database 19c, VLDB and Partitioning Guide (Parallel DML):
+#'   https://docs.oracle.com/en/database/oracle/oracle-database/19/vldbg/
+#' - Oracle Database 19c, SQL Language Reference, ALTER SESSION:
+#'   https://docs.oracle.com/en/database/oracle/oracle-database/19/sqlrf/ALTER-SESSION.html
+#'
+#' @md
+#'
+#' @author
+#' {{< include /authors/authors.qmd >}}
+*/
+CREATE OR REPLACE PROCEDURE CONFIG_SESSION_OLAP_WRITE AUTHID DEFINER AS
+BEGIN
+  -- Aplica o estado neutro comum a todos os perfis.
+  CONFIG_SESSION_OLAP_BASE;
+
+  -- Habilita Parallel DML para INSERT, UPDATE, DELETE e MERGE elegiveis.
+  -- Com APPEND, a gravacao e direta e paralela, favorecendo a compressao ADVANCED.
+  -- Diferente de QUERY e DDL, o DML paralelo vem desabilitado por padrao.
+  EXECUTE IMMEDIATE 'ALTER SESSION ENABLE PARALLEL DML';
+END CONFIG_SESSION_OLAP_WRITE;
+/

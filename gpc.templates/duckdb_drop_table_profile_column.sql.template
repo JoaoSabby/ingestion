@@ -1,0 +1,21 @@
+/*
+#' @title Remoção da tabela de trabalho do perfil das colunas
+#'
+#' @description
+#' Remove, se existir, a tabela `dk.main.<TABELA>_PROFILE_COLUMN`.
+#'
+#' @details
+#' Usado pela `PublishProfile()`.
+#'
+#' @param tag_table_name Nome da tabela oficial no Oracle, sem schema. Prefixo da tabela
+#'   `main.<tabela>_PROFILE_COLUMN` removida.
+#'
+#' @references
+#' DuckDB Foundation. DROP Statement. https://duckdb.org/docs/stable/sql/statements/drop
+#'
+#' @md
+#'
+#' @author
+#' {{< include /authors/authors.qmd >}}
+*/
+DROP TABLE IF EXISTS dk.main.{{tag_table_name}}_PROFILE_COLUMN

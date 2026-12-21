@@ -1,0 +1,134 @@
+/*
+#' @title Leitura do layout extraído do ZIP
+#'
+#' @description
+#' Lê o layout da extração e devolve uma linha por coluna do TXT, na ordem do arquivo,
+#' com o nome tratado, o formato de data convertido para `strptime` e a quantidade total
+#' de registros informada no rodapé.
+#'
+#' @details
+#' O layout tem o cabeçalho `POSICAO CODIGO CAMPO TIPO TAM DEC FORMATO`, uma linha por
+#' coluna com os campos separados por espaços (o `FORMATO` só nas datas) e, depois de uma
+#' linha em branco, o rodapé `INFORMACOES DA EXTRACAO`, com a linha
+#' `QTD TOTAL DE REGISTROS: 10.988.835` (ponto como separador de milhar).
+#'
+#' Cada linha física é lida como um único texto, com o caractere separador de unidade
+#' (código 31) como delimitador e aspas e escape desligados, como no
+#' `duckdb_create_TABLE_RAW`. A leitura é em `latin-1`, que aceita qualquer byte: os
+#' acentos do rodapé não vêm em UTF-8, e os nomes de coluna são ASCII.
+#'
+#' Linha de coluna é a que tem POSICAO e CODIGO numéricos seguidos de CAMPO, TIPO, TAM
+#' e DEC; o cabeçalho e o rodapé ficam de fora. O nome (`CAMPO`) sai sem espaços nas
+#' pontas, sem acentos, em maiúsculas e com sufixo `_1`, `_2`, ... nos nomes repetidos.
+#' A `POSICAO` sai em `COLUMN_POSITION`, para a `LoadSourceLayout()` conferir a
+#' sequência 1 a n na ordem do arquivo. `TIPO`, `TAM` e `DEC` saem em `DATA_TYPE`,
+#' `DATA_LENGTH` e `DATA_SCALE`, e o tipo do DuckDB em `DUCKDB_TYPE`, pela tabela de tipos
+#' do layout: `CARACTER` -> `VARCHAR`, `NUMERICO` -> `DECIMAL(TAM,DEC)`,
+#' `DATA` -> `DATE` e `DATAHORA` -> `TIMESTAMP`. Tipo fora da tabela sai nulo.
+#'
+#' | FORMATO (Oracle) | `DATE_FORMAT` (`strptime`) |
+#' | --- | --- |
+#' | `YYYYMMDD` | `%Y%m%d` |
+#' | `DD/MM/YYYY HH24:MI:SS.FF` | `%d/%m/%Y %H:%M:%S.%f` |
+#'
+#' `%f` lê até seis dígitos de fração (microssegundos), a precisão do `TIMESTAMP` do
+#' DuckDB e do `TIMESTAMP(6)` do Oracle; a `LoadSourceData()` corta os dígitos além do
+#' sexto antes da conversão (`%n` devolveria `TIMESTAMP_NS`, limitado aos anos 1677 a
+#' 2262).
+#'
+#' @param tag_layout_file_path Caminho do arquivo de layout extraído.
+#' @param tag_line_delimiter Delimitador de linha (caractere 31).
+#'
+#' @references
+#' DuckDB. CSV Import. \url{https://duckdb.org/docs/stable/data/csv/overview}
+#'
+#' DuckDB. Date Format Functions (`strptime`).
+#' \url{https://duckdb.org/docs/stable/sql/functions/dateformat}
+#'
+#' DuckDB. Regular Expressions (`regexp_extract`).
+#' \url{https://duckdb.org/docs/stable/sql/functions/regular_expressions}
+#'
+#' @md
+#'
+#' @author
+#' {{< include /authors/authors.qmd >}}
+*/
+WITH v_line AS (
+  -- Uma linha fisica por registro, numerada na ordem do arquivo
+  SELECT
+    row_number() OVER () AS LINE_NUMBER,
+    LINE_TEXT
+  FROM read_csv(
+    '{{tag_layout_file_path}}',
+    columns = {'LINE_TEXT': 'VARCHAR'},
+    header = false,
+    auto_detect = false,
+    delim = '{{tag_line_delimiter}}',
+    quote = '',
+    escape = '',
+    encoding = 'latin-1'
+  )
+),
+v_column AS (
+  -- Campos das linhas de coluna: POSICAO e CODIGO numericos, CAMPO, TIPO, TAM, DEC e FORMATO
+  SELECT
+    LINE_NUMBER,
+    regexp_extract(
+      LINE_TEXT,
+      '^\s*([0-9]+)\s+[0-9]+\s+(\S+)\s+(\S+)\s+([0-9]+)\s+([0-9]+)\s*(.*)$',
+      ['POSICAO', 'CAMPO', 'TIPO', 'TAM', 'DEC', 'FORMATO']
+    ) AS LAYOUT_FIELDS
+  FROM v_line
+  WHERE regexp_full_match(LINE_TEXT, '^\s*[0-9]+\s+[0-9]+\s+\S+\s+\S+\s+[0-9]+\s+[0-9]+.*')
+),
+v_name AS (
+  -- Nome sem acentos e em maiusculas e formato de data no padrao do strptime
+  SELECT
+    LINE_NUMBER,
+    CAST(LAYOUT_FIELDS.POSICAO AS INTEGER) AS COLUMN_POSITION,
+    upper(trim(LAYOUT_FIELDS.TIPO)) AS DATA_TYPE,
+    CAST(LAYOUT_FIELDS.TAM AS INTEGER) AS DATA_LENGTH,
+    CAST(LAYOUT_FIELDS.DEC AS INTEGER) AS DATA_SCALE,
+    upper(strip_accents(trim(LAYOUT_FIELDS.CAMPO))) AS COLUMN_NAME,
+    CASE
+      WHEN trim(LAYOUT_FIELDS.FORMATO) <> '' THEN
+        replace(replace(replace(replace(replace(replace(replace(
+          trim(LAYOUT_FIELDS.FORMATO),
+          'YYYY', '%Y'), 'MM', '%m'), 'DD', '%d'), 'HH24', '%H'), 'MI', '%M'), 'SS', '%S'),
+          'FF', '%f')
+    END AS DATE_FORMAT
+  FROM v_column
+),
+v_sequence AS (
+  -- Ocorrencias de cada nome na ordem do arquivo
+  SELECT
+    *,
+    count(*) OVER (PARTITION BY COLUMN_NAME) AS NAME_COUNT,
+    row_number() OVER (PARTITION BY COLUMN_NAME ORDER BY LINE_NUMBER) AS NAME_SEQUENCE
+  FROM v_name
+)
+-- Nome final da coluna, com sufixo _1, _2, ... nos nomes repetidos, e total de registros
+SELECT
+  CASE
+    WHEN NAME_COUNT > 1 THEN COLUMN_NAME || '_' || NAME_SEQUENCE
+    ELSE COLUMN_NAME
+  END AS COLUMN_NAME,
+  COLUMN_POSITION,
+  DATA_TYPE,
+  DATA_LENGTH,
+  DATA_SCALE,
+  -- Tipo no DuckDB pela tabela de tipos do layout; TIPO fora dela fica nulo
+  CASE DATA_TYPE
+    WHEN 'CARACTER' THEN 'VARCHAR'
+    WHEN 'NUMERICO' THEN 'DECIMAL(' || DATA_LENGTH || ',' || DATA_SCALE || ')'
+    WHEN 'DATA' THEN 'DATE'
+    WHEN 'DATAHORA' THEN 'TIMESTAMP'
+  END AS DUCKDB_TYPE,
+  DATE_FORMAT,
+  (
+    SELECT CAST(replace(regexp_extract(LINE_TEXT, '([0-9.]+)\s*$', 1), '.', '') AS BIGINT)
+    FROM v_line
+    WHERE LINE_TEXT LIKE 'QTD TOTAL DE REGISTROS:%'
+  ) AS RECORD_COUNT
+FROM v_sequence
+ORDER BY LINE_NUMBER

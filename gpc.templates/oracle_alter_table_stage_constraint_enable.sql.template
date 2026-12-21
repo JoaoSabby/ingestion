@@ -1,0 +1,51 @@
+/*
+#' @title Validação das constraints da _STAGE
+#'
+#' @description
+#' Esvazia a tabela de exceções e habilita cada constraint desabilitada da _STAGE com
+#' `EXCEPTIONS INTO DI_EXCEPTION_STAGE`, guardando o `ROWID` das linhas que a violam.
+#'
+#' @details
+#' Bloco PL/SQL usado pela `ValidateTableStageOracle()`. A violação de CHECK (ORA-02293)
+#' não interrompe: a constraint fica desabilitada e as linhas ficam na tabela de
+#' exceções, exclusiva do processo.
+#'
+#' @param tag_table_name Nome da tabela oficial no Oracle, sem schema. Prefixo da
+#'   `<tabela>_STAGE`.
+#'
+#' @references
+#' Oracle (2024). Database SQL Language Reference 19c: constraint (exceptions_clause).
+#' https://docs.oracle.com/en/database/oracle/oracle-database/19/sqlrf/constraint.html
+#'
+#' @md
+#'
+#' @author
+#' {{< include /authors/authors.qmd >}}
+*/
+DECLARE
+  -- Violacao de CHECK ao validar a constraint, registrada na tabela de excecoes
+  e_check_violated EXCEPTION;
+  PRAGMA EXCEPTION_INIT(e_check_violated, -2293);
+BEGIN
+  -- Perfil OLAP comum da sessao, no proprio bloco porque a sessao do pool nao guarda o estado
+  CONFIG_SESSION_OLAP_BASE;
+  -- Esvazia a tabela de excecoes, exclusiva do processo
+  EXECUTE IMMEDIATE 'TRUNCATE TABLE DI_EXCEPTION_STAGE';
+  -- Habilita cada constraint desabilitada da _STAGE, guardando o ROWID das linhas que a violam
+  FOR v_constraint IN (
+    SELECT CONSTRAINT_NAME
+    FROM USER_CONSTRAINTS
+    WHERE TABLE_NAME = '{{tag_table_name}}_STAGE'
+      AND STATUS = 'DISABLED'
+    ORDER BY CONSTRAINT_NAME
+  ) LOOP
+    BEGIN
+      EXECUTE IMMEDIATE 'ALTER TABLE {{tag_table_name}}_STAGE ENABLE VALIDATE CONSTRAINT '
+        || v_constraint.CONSTRAINT_NAME || ' EXCEPTIONS INTO DI_EXCEPTION_STAGE';
+    EXCEPTION
+      WHEN e_check_violated THEN
+        -- A constraint fica desabilitada e as linhas ficam na tabela de excecoes
+        NULL;
+    END;
+  END LOOP;
+END;

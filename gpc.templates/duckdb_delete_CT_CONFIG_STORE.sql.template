@@ -7,7 +7,7 @@
 #' @details
 #' Usado pela `ConfigStoreRemoveDuckdb()`, camada de armazenamento da `ConfigDel()`.
 #'
-#' Tag: `tag_config_key` (chave já normalizada em snake_case).
+#' @param tag_config_key Chave da configuração removida, já normalizada em snake_case.
 #'
 #' @references
 #' DuckDB Foundation. DELETE Statement. https://duckdb.org/docs/sql/statements/delete

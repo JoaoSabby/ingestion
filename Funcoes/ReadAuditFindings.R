@@ -67,7 +67,7 @@ ReadAuditFindings <- function(auditManifest, tableStructure){
 
   ## Le os apontamentos da entrega, um por linha, com o registro bruto
   auditFindings <- DuckdbOracleQueryTemplate(
-    fileTemplate = "oracle_select_DI_INGEST_AUDIT_FINDINGS.sql",
+    fileTemplate = "oracle_query_DI_INGEST_AUDIT_findings.sql",
     tagsTemplate = list(
       tag_data_referencia = as.character(auditManifest$DATA_REFERENCIA),
       tag_table_name = auditManifest$TABLE_NAME

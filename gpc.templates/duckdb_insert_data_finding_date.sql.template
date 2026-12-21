@@ -1,0 +1,30 @@
+/*
+#' @title Apontamento do mês divergente
+#'
+#' @description
+#' Acrescenta à tabela de apontamentos as linhas cuja `DATA_REFERENCIA`
+#' difere do mês da carga.
+#'
+#' @details
+#' Usado pela `CheckSourceDate()`.
+#'
+#' @param tag_table_name Nome da tabela oficial no Oracle, sem schema. Prefixo de
+#'   `<tabela>_TYPE` e `<tabela>_FINDING`.
+#' @param tag_data_referencia Data de referência da carga, no formato `AAAA-MM-DD`.
+#'
+#' @references
+#' Nenhuma referência verificável identificada.
+#'
+#' @md
+#'
+#' @author
+#' {{< include /authors/authors.qmd >}}
+*/
+INSERT INTO dk.INGESTION.{{tag_table_name}}_FINDING
+SELECT
+  LINE_NUMBER,
+  'DATA_REFERENCIA' AS RULE,
+  'DATA_REFERENCIA' AS COLUMN_NAME,
+  CAST(DATA_REFERENCIA AS VARCHAR) AS OBSERVED_VALUE
+FROM dk.INGESTION.{{tag_table_name}}_TYPE
+WHERE DATA_REFERENCIA <> DATE '{{tag_data_referencia}}'

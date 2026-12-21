@@ -1,0 +1,41 @@
+/*
+#' @title Apontamentos de uma entrega com o registro bruto
+#'
+#' @description
+#' Lê da `DI_INGEST_AUDIT` as linhas rejeitadas da tabela no mês, com o registro bruto e
+#' um apontamento por linha do resultado.
+#'
+#' @details
+#' Consulta nativa, executada por `DuckdbOracleQueryTemplate()` na `ReadAuditFindings()`,
+#' do Ingestion Report. `raw_record` e `findings` vêm do JSON em `AUDIT_CONTENT`, no
+#' formato do contrato `contract_DI_INGEST_AUDIT_AUDIT_CONTENT.json`.
+#'
+#' @param tag_data_referencia Data de referência da carga, no formato `AAAA-MM-DD`.
+#' @param tag_table_name Nome da tabela oficial no Oracle, sem schema.
+#'
+#' @references
+#' Oracle Database SQL Language Reference 19c: JSON_TABLE.
+#' \url{https://docs.oracle.com/en/database/oracle/oracle-database/19/sqlrf/JSON_TABLE.html}
+#'
+#' @md
+#'
+#' @author
+#' {{< include /authors/authors.qmd >}}
+*/
+SELECT
+  a.LINE_NUMBER,
+  JSON_VALUE(a.AUDIT_CONTENT FORMAT JSON, '$.raw_record' RETURNING VARCHAR2(4000 BYTE)) AS RAW_RECORD,
+  f.FINDING_ID,
+  f.RULE,
+  f.COLUMN_NAME,
+  f.OBSERVED_VALUE
+FROM DI_INGEST_AUDIT a,
+  JSON_TABLE(a.AUDIT_CONTENT FORMAT JSON, '$.findings[*]' COLUMNS (
+    FINDING_ID      NUMBER(10,0)        PATH '$.finding_id',
+    RULE            VARCHAR2(128 BYTE)  PATH '$.rule',
+    COLUMN_NAME     VARCHAR2(128 BYTE)  PATH '$.column_name',
+    OBSERVED_VALUE  VARCHAR2(4000 BYTE) PATH '$.observed_value'
+  )) f
+WHERE a.DATA_REFERENCIA = DATE '{{tag_data_referencia}}'
+  AND a.TABLE_NAME = '{{tag_table_name}}'
+ORDER BY a.LINE_NUMBER, f.FINDING_ID

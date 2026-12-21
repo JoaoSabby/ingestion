@@ -1,0 +1,31 @@
+/*
+#' @title Distintos aproximados das colunas de texto
+#'
+#' @description
+#' Lê, numa única passada pela partição do mês, a quantidade aproximada de valores
+#' distintos e o menor e o maior valor de cada coluna de texto cujo tipo de perfil é
+#' inferido.
+#'
+#' @details
+#' Usado pela `GatherTableStatsOracle()` para decidir se a coluna é ENUM ou BINARY. O
+#' `APPROX_COUNT_DISTINCT` usa HyperLogLog.
+#'
+#' @param tag_table_name Nome da tabela oficial no Oracle, sem schema.
+#' @param tag_partition_query Restrição à partição (`WHERE DATA_REFERENCIA = DATE '...'`).
+#' @param tag_distinct_expressions `APPROX_COUNT_DISTINCT`, `MIN` e `MAX` de cada coluna,
+#'   com os apelidos `D_<n>`, `L_<n>` e `H_<n>`.
+#'
+#' @references
+#' Oracle Database 19c SQL Language Reference: APPROX_COUNT_DISTINCT.
+#' https://docs.oracle.com/en/database/oracle/oracle-database/19/sqlrf/APPROX_COUNT_DISTINCT.html
+#'
+#' @md
+#'
+#' @author
+#' {{< include /authors/authors.qmd >}}
+*/
+-- Leitura da particao em paralelo, com o grau decidido pelo Oracle
+SELECT /*+ PARALLEL */
+  {{tag_distinct_expressions}}
+FROM {{tag_table_name}}
+{{tag_partition_query}}

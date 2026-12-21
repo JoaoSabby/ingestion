@@ -1,0 +1,54 @@
+/*
+#' @title Coleta das estatísticas de uma tabela carregada
+#'
+#' @description
+#' Coleta no Oracle as estatísticas da tabela depois da carga, base do perfil da
+#' `DQ_PROFILE_COLUMN`: incremental por partição e com histograma declarado coluna a
+#' coluna.
+#'
+#' @details
+#' 1. `INCREMENTAL TRUE`: a estatística global é montada pelas sinopses das partições;
+#'    só a partição nova é lida.
+#' 1. `ESTIMATE_PERCENT AUTO_SAMPLE_SIZE`: leitura completa da partição; NDV aproximado
+#'    (HyperLogLog) e histograma FREQUENCY com os dados completos.
+#' 1. `GRANULARITY AUTO`: partição alterada + global incremental.
+#'
+#' @param tag_table_name Nome da tabela oficial no Oracle, sem schema.
+#' @param tag_method_opt Valor de `method_opt`, montado a partir do `PROFILE_TYPE`: `FOR
+#'   ALL COLUMNS SIZE 1` e, se houver colunas `ENUM` ou `BINARY`, `FOR COLUMNS SIZE 2048
+#'   <coluna> ...`, que gera histograma FREQUENCY quando a coluna tem até 2048 distintos.
+#'
+#' @references
+#' Oracle (2024). SQL Tuning Guide 19c: Gathering Optimizer Statistics; Histograms.
+#' https://docs.oracle.com/en/database/oracle/oracle-database/19/tgsql/
+#'
+#' Oracle (2024). PL/SQL Packages and Types Reference 19c: DBMS_STATS.
+#' https://docs.oracle.com/en/database/oracle/oracle-database/19/arpls/DBMS_STATS.html
+#'
+#' @md
+#'
+#' @author
+#' {{< include /authors/authors.qmd >}}
+*/
+
+BEGIN
+  -- Perfil OLAP comum da sessao, no proprio bloco porque a sessao do pool nao guarda o estado
+  CONFIG_SESSION_OLAP_BASE;
+  -- Estatistica global pelas sinopses das particoes
+  DBMS_STATS.SET_TABLE_PREFS(
+    ownname => USER,
+    tabname => '{{tag_table_name}}',
+    pname => 'INCREMENTAL',
+    pvalue => 'TRUE'
+  );
+  -- Coleta da particao nova com histograma declarado
+  DBMS_STATS.GATHER_TABLE_STATS(
+    ownname => USER,
+    tabname => '{{tag_table_name}}',
+    estimate_percent => DBMS_STATS.AUTO_SAMPLE_SIZE,
+    granularity => 'AUTO',
+    method_opt => '{{tag_method_opt}}',
+    cascade => TRUE,
+    no_invalidate => DBMS_STATS.AUTO_INVALIDATE
+  );
+END;

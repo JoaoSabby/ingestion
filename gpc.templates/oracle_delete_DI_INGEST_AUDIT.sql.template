@@ -2,12 +2,14 @@
 #' @title Remoção da auditoria do mês da tabela
 #'
 #' @description
-#' Apaga as pendências de auditoria da tabela no mês, gravadas por uma execução anterior, antes de gravar as da execução corrente.
+#' Apaga as pendências de auditoria da tabela no mês, gravadas por uma
+#' execução anterior, antes de gravar as da execução corrente.
 #'
 #' @details
 #' Usado pela `PublishAudit()`.
 #'
-#' Tags: `tag_data_referencia` e `tag_table_name`.
+#' @param tag_data_referencia Data de referência da carga, no formato `AAAA-MM-DD`.
+#' @param tag_table_name Nome da tabela oficial no Oracle, sem schema.
 #'
 #' @references
 #' Nenhuma referência verificável identificada.

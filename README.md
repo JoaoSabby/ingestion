@@ -42,7 +42,7 @@ gpc.ingestion/
 
 ## Antes da primeira execução
 
-1. Criar as tabelas de controle no schema da conexão com os scripts `Sources/oracle_create_*.sql` (ou o `Sources/create_tables_ingestion.sql.template`, que apaga e recria todas): `DI_INGEST_MAPPING`, `DI_INGEST_RUN`, `DI_INGEST_MANIFEST`, `DI_INGEST_AUDIT`, `DQ_PROFILE_TABLE`, `DQ_PROFILE_COLUMN` (com as views `VW_DQ_PROFILE_COLUMN_*`) e `DI_EXCEPTION_STAGE`.
+1. Criar as tabelas de controle no schema da conexão com os scripts `Sources/oracle_create_*.sql` (ou o `Sources/oracle_create_tables_ingestion.sql.template`, que apaga e recria todas): `DI_INGEST_MAPPING`, `DI_INGEST_RUN`, `DI_INGEST_MANIFEST`, `DI_INGEST_AUDIT`, `DQ_PROFILE_TABLE`, `DQ_PROFILE_COLUMN` (com as views `VW_DQ_PROFILE_COLUMN_*`) e `DI_EXCEPTION_STAGE`.
 2. Criar a tabela de erros `ERR$_<TABELA>` de cada tabela oficial com `Sources/oracle_create_ERR_TABLE.sql` (`DBMS_ERRLOG`).
 3. Cadastrar as tabelas na `DI_INGEST_MAPPING`: `TABLE_CODE`, `TABLE_NAME`, `BATCH_NUM` (1 = `bdqv01`, 2 = `bdqv02`), `LIFECYCLE_STAGE` e `LOAD_MODE` (`APPEND` ou `MERGE`). Só as `QUALIFIED` entram na carga.
 4. Disponibilizar os templates de `gpc.templates/` na pasta de `R_DIR_TEMPLATE` e escolher o armazenamento das funções `Config*` em `R_DB_KEY_VALUE` (`duckdb` ou `valkey`).

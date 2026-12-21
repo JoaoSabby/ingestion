@@ -2,12 +2,17 @@
 #' @title Perfil da tabela no mês
 #'
 #' @description
-#' Grava na `DQ_PROFILE_TABLE` as estatísticas da partição do mês lidas do dicionário, ligadas à execução e ao manifesto.
+#' Grava na `DQ_PROFILE_TABLE` as estatísticas da partição do mês lidas do
+#' dicionário, ligadas à execução e ao manifesto.
 #'
 #' @details
 #' Usado pela `PublishProfile()`.
 #'
-#' Tags: `tag_data_referencia`, `tag_table_name`, `tag_partition_name`, `tag_ingest_run_id` e `tag_manifest_id`.
+#' @param tag_data_referencia Data de referência da carga, no formato `AAAA-MM-DD`.
+#' @param tag_table_name Nome da tabela oficial no Oracle, sem schema.
+#' @param tag_partition_name Partição cujas estatísticas são gravadas.
+#' @param tag_ingest_run_id Identificador da execução da ingestão (`ID_DI_INGEST_RUN`).
+#' @param tag_manifest_id Identificador do manifesto (`ID_DI_INGEST_MANIFEST`).
 #'
 #' @references
 #' Oracle Database 19c Reference: ALL_TAB_PARTITIONS. https://docs.oracle.com/en/database/oracle/oracle-database/19/refrn/ALL_TAB_PARTITIONS.html

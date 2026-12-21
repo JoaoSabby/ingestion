@@ -1,0 +1,24 @@
+/*
+#' @title Contagem da tabela _STAGE
+#'
+#' @description
+#' Conta as linhas copiadas para `<TABELA>_STAGE`.
+#'
+#' @details
+#' Consulta nativa, executada por `DuckdbOracleQueryTemplate()` na
+#' `CopyTableStageOracle()`: a contagem precisa ser igual à das linhas sem apontamento da
+#' tabela de trabalho.
+#'
+#' @param tag_table_name Nome da tabela oficial no Oracle, sem schema. Prefixo da
+#'   `<tabela>_STAGE`.
+#'
+#' @references
+#' Nenhuma referência verificável identificada.
+#'
+#' @md
+#'
+#' @author
+#' {{< include /authors/authors.qmd >}}
+*/
+SELECT COUNT(*) AS N_STAGE
+FROM {{tag_table_name}}_STAGE

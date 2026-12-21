@@ -1,0 +1,50 @@
+/*
+#' @title Tabela tipada da carga
+#'
+#' @description
+#' Converte as colunas lidas do TXT nos tipos do mapeamento, com o tratamento
+#' de texto nas colunas `VARCHAR2` e `CHAR` do Oracle, em `dk.INGESTION.<TABELA>_TYPE`, e
+#' guarda em `LINE_FINDINGS` os apontamentos de conversão e de codificação de cada linha.
+#' Só entram as linhas com a quantidade de campos do layout.
+#'
+#' @details
+#' Usado pela `CastDataType()`. Uma leitura da tabela de leitura, em três níveis,
+#' para que cada valor seja calculado uma vez: o valor sem espaços nas pontas, o valor
+#' tipado e, sobre eles, a saída e os apontamentos.
+#'
+#' @param tag_table_name Nome da tabela oficial no Oracle, sem schema. Prefixo de
+#'   `<tabela>_SOURCE` e `<tabela>_TYPE`.
+#' @param tag_field_count Quantidade de campos esperada por linha, segundo o layout.
+#' @param tag_trim_expressions Expressões de limpeza de espaços de cada campo, montadas
+#'   por `CastDataType()`.
+#' @param tag_typed_expressions Expressões de conversão de cada campo para o tipo do
+#'   contrato.
+#' @param tag_output_expressions Expressões das colunas finais da tabela tipada.
+#'
+#' @references
+#' DuckDB Foundation. Casting. https://duckdb.org/docs/stable/sql/expressions/cast
+#'
+#' DuckDB Foundation. List Functions (list_value, list_distinct).
+#' https://duckdb.org/docs/stable/sql/functions/list
+#'
+#' @md
+#'
+#' @author
+#' {{< include /authors/authors.qmd >}}
+*/
+CREATE OR REPLACE TABLE dk.INGESTION.{{tag_table_name}}_TYPE AS
+SELECT
+  LINE_NUMBER,
+  {{tag_output_expressions}}
+FROM (
+  -- Valor tipado de cada coluna
+  SELECT
+    {{tag_typed_expressions}}
+  FROM (
+    -- Valor de numero e data sem espacos nas pontas
+    SELECT
+      {{tag_trim_expressions}}
+    FROM dk.INGESTION.{{tag_table_name}}_SOURCE
+    WHERE FIELD_COUNT = {{tag_field_count}}
+  )
+)
