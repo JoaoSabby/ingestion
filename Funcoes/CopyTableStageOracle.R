@@ -23,7 +23,7 @@
 #'    `ST_<TABLE_CODE>_<n>`.
 #' 1. Copia as linhas tipadas sem apontamento na tabela longa `<TABELA>_FINDING` por
 #'    `COPY ... (FORMAT ORADUCK)` em caminho direto (`duckdb_copy_table_stage.sql`), no
-#'    schema `Sys.getenv("ORACLE_DB_NAME")`, sem nome de schema escrito no código.
+#'    schema `Sys.getenv("GPC_ORACLE_DB_SCHE")`, sem nome de schema escrito no código.
 #' 1. Confere a contagem da `_STAGE` contra as linhas sem apontamento.
 #'
 #' @section Flow Chart:
@@ -193,7 +193,7 @@ CopyTableStageOracle <- function(dataBatch, tableStructure){
     fileTemplate = "duckdb_copy_table_stage.sql",
     tagsTemplate = list(
       tag_table_name = dataBatch$TABLE_NAME,
-      tag_oracle_schema = Sys.getenv("ORACLE_DB_NAME"),
+      tag_oracle_schema = Sys.getenv("GPC_ORACLE_DB_SCHE"),
       tag_column_names = stri_flatten(
         str = c("LINE_NUMBER", columnQuoted),
         collapse = ", "

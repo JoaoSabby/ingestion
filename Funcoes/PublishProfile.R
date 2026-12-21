@@ -721,7 +721,7 @@ PublishProfile <- function(tableStats, tableStructure){
   DuckdbExecuteTemplate(
     fileTemplate = "duckdb_insert_DQ_PROFILE_COLUMN.sql",
     tagsTemplate = list(
-      tag_oracle_schema = Sys.getenv("ORACLE_DB_NAME"),
+      tag_oracle_schema = Sys.getenv("GPC_ORACLE_DB_SCHE"),
       tag_table_name = tableStats$TABLE_NAME
     )
   )

@@ -83,6 +83,11 @@ IngestCurrent <- function(){
   # Grava as configuracoes iniciais do projeto
   ConfigPipeline()
 
+  # Schema Oracle das tabelas do projeto, lido pelos nos de carga e publicacao
+  if(!nzchar(Sys.getenv("GPC_ORACLE_DB_SCHE"))){
+    cli_abort("Defina {.envvar GPC_ORACLE_DB_SCHE} no {.file .Renviron} (schema Oracle, ex. BDQ).")
+  }
+
   ## Monta tabela de zips para processar
 
   # Informa a busca dos ZIPs

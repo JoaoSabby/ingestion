@@ -101,7 +101,7 @@ PublishAudit <- function(stageExceptions){
   DuckdbExecuteTemplate(
     fileTemplate = "duckdb_insert_DI_INGEST_AUDIT.sql",
     tagsTemplate = list(
-      tag_oracle_schema = Sys.getenv("ORACLE_DB_NAME"),
+      tag_oracle_schema = Sys.getenv("GPC_ORACLE_DB_SCHE"),
       tag_table_name = stageExceptions$TABLE_NAME,
       tag_data_referencia = as.character(stageExceptions$DATA_REFERENCIA),
       tag_manifest_id = stageExceptions$ID_DI_INGEST_MANIFEST
