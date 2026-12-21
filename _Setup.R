@@ -11,10 +11,9 @@
 #'     completa.
 #' 1. Executa o `ResolveFunctionNameConflict.R` do `gpc.gerais`, que fixa com o
 #'     `conflicted` a função preferida de cada nome repetido.
-#' 1. Carrega por `tar_source()` as funções de `R_DIR_GERAIS` (padrão
-#'     `/soft/bdq/link/ufrgs/gpc.gerais/Funcoes`), de `gpc.gerais/Funcoes` e de `Funcoes`.
+#' 1. Carrega por `tar_source()` as funções de `Funcoes`; as gerais vêm do pacote `gpc.gerais`.
 #'
-#' É chamado pelo `_Main.R` e pelo `_targets.R`, este com o caminho completo.
+#' É chamado pelo `_Main.R` e pelo `Sources/_targets.R`, este com o caminho completo.
 #'
 #' @references
 #' pacman: Package Management Tool. https://cran.r-project.org/package=pacman
@@ -40,6 +39,7 @@ p_load(
   snakecase, redux,
   logger, filelock,
   crew, targets, tarchetypes, voilatargets,
+  gpc.gerais,
   install = FALSE,
   update = FALSE
 )
@@ -48,17 +48,10 @@ p_load(
 options(rlang_backtrace_on_error = "full")
 
 # Resolve os nomes repetidos entre os pacotes carregados
-source("/soft/bdq/link/ufrgs/gpc.gerais/Sources/ResolveFunctionNameConflict.R")
+source(system.file("scripts", "ResolveFunctionNameConflict.R", package = "gpc.gerais"))
 
-# Funcoes corporativas, funcoes gerais novas e funcoes do ingestion
-tar_source(c(
-  Sys.getenv(
-    x = "R_DIR_GERAIS",
-    unset = "/soft/bdq/link/ufrgs/gpc.gerais/Funcoes"
-  ),
-  "gpc.gerais/Funcoes",
-  "Funcoes"
-))
+# Funcoes do ingestion; as gerais vem do pacote gpc.gerais
+tar_source("Funcoes")
 
 ####
 ## Fim

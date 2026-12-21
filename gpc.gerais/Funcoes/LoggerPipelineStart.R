@@ -96,9 +96,15 @@ LoggerPipelineStart <- function(){
 
   ## Localiza o no em execucao no plano do pipeline
 
+  # Pasta do projeto: a do _targets.R, ou a de cima quando o script fica em Sources
+  projectPath <- dirname(tar_path_script())
+  if(basename(projectPath) == "Sources"){
+    projectPath <- dirname(projectPath)
+  }
+
   # Arquivos das fases do pipeline, um por fase, na pasta Funcoes do projeto do _targets.R
   phaseFiles <- list.files(
-    path = file.path(dirname(tar_path_script()), "Funcoes"),
+    path = file.path(projectPath, "Funcoes"),
     pattern = "^BuildPipeline[A-Z][A-Za-z]*[.]R$",
     full.names = TRUE
   )

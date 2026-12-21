@@ -1,12 +1,12 @@
 # gpc.ingestion
 
 <p align="center">
-  <img src="diagramas/replay_dados_registro.svg" alt="Replay animado do fluxo dos dados: o token sai do ZIP, vira TXT, linhas, tabela tipada, linhas válidas, _STAGE e tabela oficial e muda do laranja ao turquesa; tokens menores descem às tabelas de registro na função que grava cada uma." width="100%">
+  <img src="docs/diagramas/replay_dados_registro.svg" alt="Replay animado do fluxo dos dados: o token sai do ZIP, vira TXT, linhas, tabela tipada, linhas válidas, _STAGE e tabela oficial e muda do laranja ao turquesa; tokens menores descem às tabelas de registro na função que grava cada uma." width="100%">
 </p>
 
 Importação mensal das tabelas que chegam nos ZIPs do mês (`bdqv01` e `bdqv02`) para as tabelas oficiais do Oracle. O R orquestra, o `targets` executa um pipeline por tabela e mês, o DuckDB lê, tipa e valida o TXT, e o Oracle recebe os dados por uma tabela `_STAGE`, com auditoria das linhas rejeitadas, selo da partição, estatísticas, perfil e manifesto.
 
-O replay acima mostra o caminho de uma tabela em um mês: cada parada é uma função do pipeline, o token muda de forma quando o dado se transforma e vai do laranja (ZIP) ao turquesa (concluído). Na faixa do meio ficam as tabelas de registro: cada uma recebe um token na função que a grava (`DI_INGEST_RUN` antes do pipeline, `DI_INGEST_MANIFEST` a cada fase, `DI_EXCEPTION_STAGE`, `DI_INGEST_AUDIT`, `DQ_PROFILE_TABLE` e `DQ_PROFILE_COLUMN`); a `ERR$_<TABELA>` só recebe linha quando a carga falha. A versão em página está em [`diagramas/replay_dados_registro.html`](diagramas/replay_dados_registro.html).
+O replay acima mostra o caminho de uma tabela em um mês: cada parada é uma função do pipeline, o token muda de forma quando o dado se transforma e vai do laranja (ZIP) ao turquesa (concluído). Na faixa do meio ficam as tabelas de registro: cada uma recebe um token na função que a grava (`DI_INGEST_RUN` antes do pipeline, `DI_INGEST_MANIFEST` a cada fase, `DI_EXCEPTION_STAGE`, `DI_INGEST_AUDIT`, `DQ_PROFILE_TABLE` e `DQ_PROFILE_COLUMN`); a `ERR$_<TABELA>` só recebe linha quando a carga falha. A versão em página está em [`docs/diagramas/replay_dados_registro.html`](docs/diagramas/replay_dados_registro.html).
 
 ## Sumário
 
@@ -28,13 +28,11 @@ O replay acima mostra o caminho de uma tabela em um mês: cada parada é uma fun
 gpc.ingestion/
 ├── _Main.R            # ponto de entrada: source(_Setup.R) e IngestCurrent()
 ├── _Setup.R           # pacotes (p_load), conflitos de nomes e tar_source das funções
-├── _targets.R         # opções do targets e do crew; chama BuildPipeline()
-├── config.yaml        # pastas, nomes dos arquivos e parâmetros, lidos pela ConfigPipeline()
 ├── Funcoes/           # funções do ingestion: orquestração, BuildPipeline* e nós
 ├── gpc.gerais/        # funções gerais (Config*, Duckdb*, Db, logger), destino gpc.gerais
 ├── gpc.templates/     # templates SQL do DuckDB e do Oracle, destino R_DIR_TEMPLATE
-├── Sources/           # DDL das tabelas DI_* e DQ_*, contratos JSON e Ingestion Report
-├── diagramas/         # diagramas deste README (HTML e PNG) e o replay animado (SVG)
+├── Sources/           # _targets.R, config.yaml, DDL das tabelas DI_* e DQ_*, contratos JSON e Ingestion Report
+├── docs/diagramas/    # diagramas deste README (HTML e PNG) e o replay animado (SVG)
 ├── docker/            # ambiente de teste integrado
 ├── quack_server/      # inicialização do servidor Quack (catálogos im e dk)
 └── valkey_server/     # inicialização do Valkey (armazenamento chave-valor)
@@ -59,9 +57,9 @@ O `_Main.R` carrega o `_Setup.R`, liga o `global_entrace()` e chama a `IngestCur
 
 ## Do _Main.R à IngestCurrent
 
-![Os sete passos da IngestCurrent](diagramas/passos_macro.png)
+![Os sete passos da IngestCurrent](docs/diagramas/passos_macro.png)
 
-[Abrir em página](diagramas/passos_macro.html)
+[Abrir em página](docs/diagramas/passos_macro.html)
 
 1. **Trava e configura.** `CreateIngestionLock()` cria a pasta-trava `<path_store>/pipeline.lock` com o dono do processo (uma trava de processo morto é removida, e a própria `IngestCurrent` apaga a sua no `on.exit`). `ConfigReset()` zera o armazenamento chave-valor e `ConfigPipeline()` grava o `config.yaml` conferido.
 2. **Encontra os ZIPs.** `GenerateZipFilesTable()` lista os ZIPs de `path_input` pelo `zip_name_regex`. Sem ZIP, a `IngestCurrent` devolve `FALSE`.
@@ -75,12 +73,12 @@ O `_Main.R` carrega o `_Setup.R`, liga o `global_entrace()` e chama a `IngestCur
 
 1. `tar_destroy()` apaga o store da tabela no mês: toda execução da unidade recomeça do zero.
 2. `ConfigSet()` grava `pipeline_concluded = FALSE`, `pipeline_skipped_steps = ""` e `pipeline_ingestion_table` (a linha da tabela), lidas pelos nós nos workers.
-3. `tar_make()` roda o `_targets.R` no store da tabela, com o reporter `balanced`, o `crew` e o log em `logger/tar_make.log`. Um erro de nó vira a mensagem de falha da tabela.
+3. `tar_make()` roda o `Sources/_targets.R` no store da tabela, com o reporter `balanced`, o `crew` e o log em `logger/tar_make.log`. Um erro de nó vira a mensagem de falha da tabela.
 4. `ReadIngestionResult()` devolve `COMPLETE` quando o manifesto termina em `CONCLUDED` ou `REGISTERED` sem erro, ou quando o arquivo é igual ao último entregue (`MERGE`). Senão, `FAIL` com a mensagem.
 
 ## O pipeline
 
-O `_targets.R` carrega o `_Setup.R` e define as opções: todos os pacotes carregados nos workers, resultados em `parquet` com `zstd` nível 7, `error = "stop"` com workspace, memória transitória, leitura e gravação pelos próprios workers e um `crew_controller_local` com `ingestion_workers` workers e um de reserva. Ele termina chamando a `BuildPipeline()`.
+O `Sources/_targets.R` carrega o `_Setup.R` e define as opções: todos os pacotes carregados nos workers, resultados em `parquet` com `zstd` nível 7, `error = "stop"` com workspace, memória transitória, leitura e gravação pelos próprios workers e um `crew_controller_local` com `ingestion_workers` workers e um de reserva. Ele termina chamando a `BuildPipeline()`.
 
 A `BuildPipeline()` junta as sete fases, cada uma com o seu `BuildPipeline<Fase>()` (um `tar_plan()` de nós `nome = Funcao(arg = target)`, sem lógica), e envolve cada nó com dois hooks:
 
@@ -126,9 +124,9 @@ O manifesto (`DI_INGEST_MANIFEST`, um registro por tabela e mês) passa por `STA
 
 ## Fluxo dos dados
 
-![Fluxo dos dados do ZIP à tabela oficial no Oracle](diagramas/fluxo_dados.png)
+![Fluxo dos dados do ZIP à tabela oficial no Oracle](docs/diagramas/fluxo_dados.png)
 
-[Abrir em página](diagramas/fluxo_dados.html)
+[Abrir em página](docs/diagramas/fluxo_dados.html)
 
 As colunas são as fases do `BuildPipeline` e as raias, o sistema em que cada função trabalha: arquivos, motor DuckDB (`dk.INGESTION`), dados no Oracle e controle no Oracle. As setas seguem o caminho do dado: o TXT extraído vira `<TABELA>_SOURCE`, `<TABELA>_TYPE` e `<TABELA>_FINDING` no DuckDB; as linhas válidas vão para a `_STAGE`; as rejeitadas, para a auditoria; e a `_STAGE` alimenta a tabela oficial, que é reconciliada, selada e perfilada.
 
@@ -138,24 +136,24 @@ O mapa está em dois níveis de zoom. A visão geral mostra todas as funções c
 
 Escolhemos colunas por fase com as entradas coloridas pela fase de origem, em vez de um grafo de setas: com 30 nós e cerca de 40 dependências, as setas virariam um emaranhado, enquanto a cor da etiqueta mostra de onde vem cada entrada sem cruzar nada. As setas ficam para o caminho dos dados, no diagrama de fluxo acima.
 
-![Mapa das funções: visão geral](diagramas/funcoes_visao_geral.png)
+![Mapa das funções: visão geral](docs/diagramas/funcoes_visao_geral.png)
 
-[Abrir em página](diagramas/funcoes_visao_geral.html)
+[Abrir em página](docs/diagramas/funcoes_visao_geral.html)
 
 | Zoom | Conteúdo |
 | --- | --- |
-| [Orquestração](diagramas/funcoes_orquestracao.png) ([página](diagramas/funcoes_orquestracao.html)) | `_Main.R`, `IngestCurrent()`, `RunPipeline()`, `_targets.R`, `BuildPipeline()` e hooks |
-| [01 Setup e 02 Acquisition](diagramas/funcoes_fases_setup_acquisition.png) ([página](diagramas/funcoes_fases_setup_acquisition.html)) | conferências, manifesto e extração |
-| [03 Contract, 04 Staging e 05 Validation](diagramas/funcoes_fases_contract_validation.png) ([página](diagramas/funcoes_fases_contract_validation.html)) | contrato, leitura, tipagem e apontamentos |
-| [06 Publication e 07 Teardown](diagramas/funcoes_fases_publication_teardown.png) ([página](diagramas/funcoes_fases_publication_teardown.html)) | carga no Oracle, selo, perfil, manifesto e limpeza |
+| [Orquestração](docs/diagramas/funcoes_orquestracao.png) ([página](docs/diagramas/funcoes_orquestracao.html)) | `_Main.R`, `IngestCurrent()`, `RunPipeline()`, `_targets.R`, `BuildPipeline()` e hooks |
+| [01 Setup e 02 Acquisition](docs/diagramas/funcoes_fases_setup_acquisition.png) ([página](docs/diagramas/funcoes_fases_setup_acquisition.html)) | conferências, manifesto e extração |
+| [03 Contract, 04 Staging e 05 Validation](docs/diagramas/funcoes_fases_contract_validation.png) ([página](docs/diagramas/funcoes_fases_contract_validation.html)) | contrato, leitura, tipagem e apontamentos |
+| [06 Publication e 07 Teardown](docs/diagramas/funcoes_fases_publication_teardown.png) ([página](docs/diagramas/funcoes_fases_publication_teardown.html)) | carga no Oracle, selo, perfil, manifesto e limpeza |
 
 Nos zooms, a marca **PULA SE CARREGADO** indica os nós dispensados quando o mês já está carregado.
 
 ## Modelo das tabelas DI_* e DQ_*
 
-![Modelo das tabelas DI_* e DQ_*](diagramas/modelo_er.png)
+![Modelo das tabelas DI_* e DQ_*](docs/diagramas/modelo_er.png)
 
-[Abrir em página](diagramas/modelo_er.html)
+[Abrir em página](docs/diagramas/modelo_er.html)
 
 - `DI_INGEST_MAPPING`: cadastro das tabelas (código, nome, grupo do ZIP, ciclo de vida e modo de carga).
 - `DI_INGEST_RUN`: uma linha por execução, com UUIDv7, origem e motivo.
@@ -166,7 +164,7 @@ Nos zooms, a marca **PULA SE CARREGADO** indica os nós dispensados quando o mê
 
 ## Configuração
 
-O `config.yaml` é lido pela `ConfigPipeline()` e gravado nas funções `Config*`.
+O `Sources/config.yaml` é lido pela `ConfigPipeline()` e gravado nas funções `Config*`.
 
 | Chave | Uso |
 | --- | --- |
@@ -196,4 +194,4 @@ O primeiro `_Main.R` carrega setembro de 2026; o segundo, outubro. O `preparar_t
 
 ## Sobre os diagramas
 
-Os diagramas foram feitos com a skill diagram-design, no tema padrão. Cada um tem a versão em página (`.html`) e a imagem (`.png`) em `diagramas/`. O replay é um SVG animado sem JavaScript, por isso roda direto na página do repositório.
+Os diagramas foram feitos com a skill diagram-design, no tema padrão. Cada um tem a versão em página (`.html`) e a imagem (`.png`) em `docs/diagramas/`. O replay é um SVG animado sem JavaScript, por isso roda direto na página do repositório.

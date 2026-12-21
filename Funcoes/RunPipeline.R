@@ -121,7 +121,7 @@ RunPipeline <- function(ingestionTable){
   # tabelas seguem; sem erro, a mensagem fica NULL
   pipelineResult <- tryCatch(
     expr = tar_make(
-      script = "/soft/bdq/link/ufrgs/gpc.ingestion/_targets.R",
+      script = "/soft/bdq/link/ufrgs/gpc.ingestion/Sources/_targets.R",
       store = ingestionTable$STORE_PIPELINE,
       reporter = "balanced",
       use_crew = TRUE,

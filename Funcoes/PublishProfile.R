@@ -675,7 +675,6 @@ PublishProfile <- function(tableStats, tableStructure){
   # Arquivo do contrato, na pasta Sources do projeto
   contractFile <- file.path(
     dirname(tar_path_script()),
-    "Sources",
     "contract_DQ_PROFILE_COLUMN_PROFILE_CONTENT.json"
   )
 

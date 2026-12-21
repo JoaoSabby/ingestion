@@ -49,7 +49,6 @@ RenderIngestionReport <- function(workTables){
   # Documento Quarto do relatorio, na pasta Sources do projeto
   qmdFile <- file.path(
     dirname(tar_path_script()),
-    "Sources",
     "ingestion_report",
     "ingestion_report.qmd"
   )
