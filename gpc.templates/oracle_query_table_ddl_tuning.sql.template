@@ -38,7 +38,9 @@
 #' nulos no fim da linha não ocupam espaço no bloco.
 #'
 #' Tabela: `PCTFREE 0`, `PARALLEL` em `APPEND`; `PCTFREE 10`, `NOPARALLEL` em `MERGE`
-#' (o `UPDATE` do `MERGE` em bloco cheio e comprimido migra linhas). Com
+#' (o `UPDATE` do `MERGE` em bloco cheio e comprimido migra linhas). `MERGE` tem a
+#' partição única `P_ALL` (`VALUES LESS THAN (MAXVALUE)`), da qual dependem
+#' `InsertTableOracle()` e `SealTableOracle()`. `APPEND` com
 #' `DATA_REFERENCIA NOT NULL`: partição mensal por intervalo e, com
 #' `SEQUENCIA_CLIENTE NOT NULL`, subpartição `HASH` em 16. `CLUSTERING` por
 #' `SEQUENCIA_CLIENTE` ou, sem ela, pelas colunas da PK fora `DATA_REFERENCIA`.
@@ -112,6 +114,8 @@ DECLARE
     char_length                        NUMBER,
     char_used                          VARCHAR2(1),
     is_virtual                         BOOLEAN,
+    is_invisible                       BOOLEAN,
+    default_on_null                    BOOLEAN,
     data_default                       VARCHAR2(4000),
     identity_type                      VARCHAR2(10),
     num_distinct                       NUMBER,
@@ -163,6 +167,7 @@ DECLARE
   v_partition_dr                       BOOLEAN := FALSE;
   v_partition_sc                       BOOLEAN := FALSE;
   v_clustering                         VARCHAR2(4000);
+  v_partition_all                      VARCHAR2(130);
   v_annotations_table                  VARCHAR2(4000);
   v_item                               PLS_INTEGER := 0;
   v_melhor                             PLS_INTEGER;
@@ -184,6 +189,12 @@ DECLARE
       RETURN p_nome;
     END IF;
     RETURN '"' || p_nome || '"';
+  END;
+
+  -- Completa com espacos ate a largura, sem cortar texto maior
+  FUNCTION fn_pad(p_texto IN VARCHAR2, p_largura IN NUMBER) RETURN VARCHAR2 IS
+  BEGIN
+    RETURN RPAD(p_texto, GREATEST(p_largura, NVL(LENGTH(p_texto), 0)));
   END;
 
   -- Texto entre apostrofos, com apostrofo interno duplicado
@@ -284,10 +295,15 @@ DECLARE
   END;
 
   -- Atributos de indice: composto comprimido, de uma coluna sem compressao
-  FUNCTION fn_index_attributes(p_columns IN VARCHAR2) RETURN VARCHAR2 IS
+  -- Indice bitmap nao aceita compressao de chave
+  FUNCTION fn_index_attributes(p_columns IN VARCHAR2, p_bitmap IN BOOLEAN) RETURN VARCHAR2 IS
   BEGIN
-    RETURN ' TABLESPACE ' || c_tablespace_index || ' PCTFREE 0 INITRANS 2 NOLOGGING PARALLEL ' ||
-      CASE WHEN INSTR(p_columns, ',') > 0 THEN 'COMPRESS ADVANCED HIGH' ELSE 'NOCOMPRESS' END;
+    RETURN ' TABLESPACE ' || c_tablespace_index || ' PCTFREE 0 INITRANS 2 NOLOGGING PARALLEL' ||
+      CASE
+        WHEN p_bitmap THEN NULL
+        WHEN INSTR(p_columns, ',') > 0 THEN ' COMPRESS ADVANCED HIGH'
+        ELSE ' NOCOMPRESS'
+      END;
   END;
 
   -- Ordem das colunas: chaves, PK, demais NOT NULL, depois as nulas da menos para a mais nula
@@ -375,10 +391,10 @@ BEGIN
   FOR r IN (
     SELECT c.COLUMN_NAME, c.COLUMN_ID, c.DATA_TYPE, c.DATA_LENGTH, c.DATA_PRECISION,
            c.DATA_SCALE, c.CHAR_LENGTH, c.CHAR_USED, c.VIRTUAL_COLUMN, c.DATA_DEFAULT_VC,
-           c.IDENTITY_COLUMN, c.NUM_DISTINCT
+           c.IDENTITY_COLUMN, c.NUM_DISTINCT, c.HIDDEN_COLUMN, c.DEFAULT_ON_NULL
     FROM USER_TAB_COLS c
     WHERE c.TABLE_NAME = v_table_name
-      AND c.HIDDEN_COLUMN = 'NO'
+      AND c.USER_GENERATED = 'YES'
     ORDER BY c.COLUMN_ID
   ) LOOP
     v_pos := v_cols.COUNT + 1;
@@ -390,6 +406,8 @@ BEGIN
     v_cols(v_pos).char_length := r.CHAR_LENGTH;
     v_cols(v_pos).char_used := r.CHAR_USED;
     v_cols(v_pos).is_virtual := r.VIRTUAL_COLUMN = 'YES';
+    v_cols(v_pos).is_invisible := r.HIDDEN_COLUMN = 'YES';
+    v_cols(v_pos).default_on_null := r.DEFAULT_ON_NULL = 'YES';
     v_cols(v_pos).data_default := TRIM(r.DATA_DEFAULT_VC);
     v_cols(v_pos).num_distinct := r.NUM_DISTINCT;
     v_cols(v_pos).original_type := CASE
@@ -586,7 +604,8 @@ BEGIN
 
   -- 9. Particao, clustering e annotations de tabela
   FOR i IN 1 .. v_cols.COUNT LOOP
-    IF v_cols(i).column_name = 'DATA_REFERENCIA' AND v_cols(i).data_type = 'DATE' AND v_cols(i).not_null THEN
+    IF v_load_mode = 'APPEND' AND v_cols(i).column_name = 'DATA_REFERENCIA'
+      AND v_cols(i).data_type = 'DATE' AND v_cols(i).not_null THEN
       v_partition_dr := TRUE;
     END IF;
   END LOOP;
@@ -596,6 +615,18 @@ BEGIN
       v_clustering := 'SEQUENCIA_CLIENTE';
     END IF;
   END LOOP;
+  IF v_load_mode = 'MERGE' THEN
+    v_partition_all := TRIM(REGEXP_SUBSTR(v_pk_columns, '[^,]+'));
+    FOR k IN 1 .. v_order.COUNT LOOP
+      EXIT WHEN v_partition_all IS NOT NULL;
+      IF v_cols(v_order(k)).family <> 'OTHER' THEN
+        v_partition_all := v_cols(v_order(k)).quoted_name;
+      END IF;
+    END LOOP;
+    IF v_partition_all IS NULL THEN
+      RAISE_APPLICATION_ERROR(-20004, 'Sem coluna para a chave da particao P_ALL: ' || v_table_name);
+    END IF;
+  END IF;
   IF v_clustering IS NULL AND v_pk_columns IS NOT NULL THEN
     v_clustering := TRIM(BOTH ',' FROM TRIM(REPLACE(', ' || v_pk_columns || ',', ', DATA_REFERENCIA,', ',')));
     v_clustering := TRIM(BOTH ' ' FROM TRIM(BOTH ',' FROM v_clustering));
@@ -608,7 +639,7 @@ BEGIN
       AND UPPER(ANNOTATION_NAME) <> 'TABLE_LOAD_MODE'
     ORDER BY ANNOTATION_NAME
   ) LOOP
-    v_annotations_table := v_annotations_table || '  ' || RPAD(fn_q(a.ANNOTATION_NAME), 16) ||
+    v_annotations_table := v_annotations_table || '  ' || fn_pad(fn_q(a.ANNOTATION_NAME), 16) ||
       CASE WHEN a.ANNOTATION_VALUE IS NOT NULL THEN fn_literal(a.ANNOTATION_VALUE) END || ',' || c_nl;
     IF a.ANNOTATION_NAME = 'TABLE_ORIGIN' THEN
       v_has_origin := TRUE;
@@ -618,12 +649,12 @@ BEGIN
     END IF;
   END LOOP;
   IF v_in_mapping AND NOT v_has_origin THEN
-    v_annotations_table := v_annotations_table || '  ' || RPAD('TABLE_ORIGIN', 16) || '''INGESTION'',' || c_nl;
+    v_annotations_table := v_annotations_table || '  ' || fn_pad('TABLE_ORIGIN', 16) || '''INGESTION'',' || c_nl;
   END IF;
   IF v_in_mapping AND NOT v_has_role THEN
-    v_annotations_table := v_annotations_table || '  ' || RPAD('TABLE_ROLE', 16) || '''DBC'',' || c_nl;
+    v_annotations_table := v_annotations_table || '  ' || fn_pad('TABLE_ROLE', 16) || '''DBC'',' || c_nl;
   END IF;
-  v_annotations_table := v_annotations_table || '  ' || RPAD('TABLE_LOAD_MODE', 16) || fn_literal(v_load_mode);
+  v_annotations_table := v_annotations_table || '  ' || fn_pad('TABLE_LOAD_MODE', 16) || fn_literal(v_load_mode);
   v_is_ingestion := fn_is_ingestion(v_table_name);
 
   -- 10. Relatorio numerado
@@ -652,7 +683,7 @@ BEGIN
     p_add('-- Aviso: trigger ' || r.TRIGGER_NAME || ' some com o DROP e nao e recriada.');
   END LOOP;
   SELECT COUNT(*) INTO v_valor FROM USER_PART_TABLES WHERE TABLE_NAME = v_table_name;
-  IF v_valor > 0 AND NOT v_partition_dr THEN
+  IF v_valor > 0 AND NOT v_partition_dr AND v_partition_all IS NULL THEN
     p_add('-- Aviso: a tabela atual e particionada e a nova nao (sem DATA_REFERENCIA NOT NULL).');
   END IF;
   p_add('');
@@ -663,13 +694,17 @@ BEGIN
   v_separador := '  ';
   FOR k IN 1 .. v_order.COUNT LOOP
     v_pos := v_order(k);
-    v_texto := v_separador || RPAD(v_cols(v_pos).quoted_name, 36) || ' ' || RPAD(v_cols(v_pos).new_type, 19);
+    v_texto := v_separador || fn_pad(v_cols(v_pos).quoted_name, 36) || ' ' || fn_pad(v_cols(v_pos).new_type, 19);
+    IF v_cols(v_pos).is_invisible THEN
+      v_texto := v_texto || ' INVISIBLE';
+    END IF;
     IF v_cols(v_pos).is_virtual THEN
       v_texto := v_texto || ' GENERATED ALWAYS AS (' || v_cols(v_pos).data_default || ') VIRTUAL';
     ELSIF v_cols(v_pos).identity_type IS NOT NULL THEN
       v_texto := v_texto || ' GENERATED BY DEFAULT AS IDENTITY';
     ELSIF v_cols(v_pos).data_default IS NOT NULL AND UPPER(v_cols(v_pos).data_default) <> 'NULL' THEN
-      v_texto := v_texto || ' DEFAULT ' || v_cols(v_pos).data_default;
+      v_texto := v_texto || ' DEFAULT ' || CASE WHEN v_cols(v_pos).default_on_null THEN 'ON NULL ' END ||
+        v_cols(v_pos).data_default;
     END IF;
     IF v_cols(v_pos).not_null THEN
       v_texto := v_texto || ' NOT NULL';
@@ -706,6 +741,9 @@ BEGIN
     END IF;
     p_add('(PARTITION ' || SUBSTR('P_' || v_table_name || '_DATA_REFERENCIA_LEGACY', 1, 128) ||
       ' VALUES LESS THAN (DATE ''2000-01-01''))');
+  ELSIF v_partition_all IS NOT NULL THEN
+    p_add('PARTITION BY RANGE (' || v_partition_all || ')');
+    p_add('(PARTITION P_ALL VALUES LESS THAN (MAXVALUE))');
   END IF;
   IF v_clustering IS NOT NULL THEN
     p_add('CLUSTERING BY LINEAR ORDER (');
@@ -786,7 +824,7 @@ BEGIN
   ) LOOP
     v_texto := fn_cons_columns(r.CONSTRAINT_NAME);
     p_add('CREATE UNIQUE INDEX ' || fn_q(r.CONSTRAINT_NAME) || ' ON ' || v_table_q || ' (' || v_texto || ')' ||
-      fn_locality(v_texto, TRUE) || fn_index_attributes(v_texto) || ';');
+      fn_locality(v_texto, TRUE) || fn_index_attributes(v_texto, FALSE) || ';');
   END LOOP;
   FOR r IN (
     SELECT CONSTRAINT_NAME
@@ -804,7 +842,7 @@ BEGIN
     END LOOP;
     IF v_valor = 0 THEN
       p_add('CREATE INDEX ' || fn_q(r.CONSTRAINT_NAME) || ' ON ' || v_table_q || ' (' || v_texto || ')' ||
-        fn_locality(v_texto, FALSE) || fn_index_attributes(v_texto) || ';');
+        fn_locality(v_texto, FALSE) || fn_index_attributes(v_texto, FALSE) || ';');
     END IF;
   END LOOP;
   FOR r IN (
@@ -824,7 +862,7 @@ BEGIN
       CASE WHEN r.INDEX_TYPE = 'BITMAP' THEN 'BITMAP ' END || 'INDEX ' || fn_q(r.INDEX_NAME) ||
       ' ON ' || v_table_q || ' (' || v_texto || ')' ||
       fn_locality(v_texto, r.UNIQUENESS = 'UNIQUE') ||
-      fn_index_attributes(v_texto) || ';');
+      fn_index_attributes(v_texto, r.INDEX_TYPE = 'BITMAP') || ';');
   END LOOP;
   p_add('');
 
