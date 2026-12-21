@@ -171,7 +171,7 @@ IngestCurrent <- function(){
   )
 
   # Identificador UUIDv7 gerado no DuckDB
-  ingestRunId <- DuckdbGetQueryTemplate("duckdb_select_UUIDV7.sql")$ID
+  ingestRunId <- DuckdbGetQueryTemplate("duckdb_query_uuidv7.sql")$ID
 
   # Informa o identificador da execucao
   cli_progress_message("ID de execução {col_yellow(ingestRunId)}")

@@ -52,7 +52,7 @@ nos, gravacao no Oracle). Pontos que a auditoria confere em todo arquivo alterad
   `VALIDATED` -> `LOADED` -> `CONCLUDED`, ou `REGISTERED` quando o mes ja estava no Oracle
   (so `LOADED_ROW_COUNT`). MERGE com o mesmo `FILE_SHA256` do ultimo `CONCLUDED` de outro
   mes: conclui com as contagens copiadas e `pipeline_concluded = TRUE`.
-- Carga (`oracle_append_TABLE_FROM_STAGE.sql` e `oracle_merge_TABLE_FROM_STAGE.sql`, um bloco
+- Carga (`oracle_insert_table_from_stage.sql` e `oracle_merge_table_from_stage.sql`, um bloco
   PL/SQL cada): limite `max_rejected_pct` (2%) com erro; `INSERT /*+ APPEND */` ou `MERGE`
   pela chave unica com `UPDATE` so de linha diferente; `LOG ERRORS INTO ERR$_<TABELA>` como
   rede de seguranca (linha na `ERR$` = `ROLLBACK` e erro). Nunca ha `DELETE` de linha ou de

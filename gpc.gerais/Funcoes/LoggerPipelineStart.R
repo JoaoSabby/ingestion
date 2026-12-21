@@ -24,8 +24,8 @@
 #' workers do crew não emendem registros na mesma linha.
 #'
 #' Por fim, liga o profiling do DuckDB na conexão do processo
-#' (\code{duckdb_set_PROFILING_CLIENT.sql}) e nas sessões dos servidores Quack dos
-#' catálogos \code{dk} e \code{im} (\code{duckdb_set_PROFILING_SERVER.sql}). Cada perfil
+#' (\code{duckdb_set_profiling_client.sql}) e nas sessões dos servidores Quack dos
+#' catálogos \code{dk} e \code{im} (\code{duckdb_set_profiling_server.sql}). Cada perfil
 #' vai para \code{<store>/logger/profiling_<PID>_<cliente|dk|im>.json}, com caminho
 #' absoluto porque o servidor grava o seu; os caminhos ficam na opção
 #' \code{gi.profiling_files}, lida pela \code{\link{LoggerPipelineProfile}}.
@@ -185,7 +185,7 @@ LoggerPipelineStart <- function(){
 
   # Profiling da conexao do processo
   DuckdbExecuteTemplate(
-    fileTemplate = "duckdb_set_PROFILING_CLIENT.sql",
+    fileTemplate = "duckdb_set_profiling_client.sql",
     tagsTemplate = list(tag_profiling_file = profilingFiles[["cliente"]]),
     logger = FALSE
   )
@@ -195,7 +195,7 @@ LoggerPipelineStart <- function(){
     .x = c("dk", "im"),
     .f = function(quackCatalog){
       DuckdbExecuteTemplate(
-        fileTemplate = "duckdb_set_PROFILING_SERVER.sql",
+        fileTemplate = "duckdb_set_profiling_server.sql",
         tagsTemplate = list(
           tag_quack_catalog = quackCatalog,
           tag_profiling_file = profilingFiles[[quackCatalog]]

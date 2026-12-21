@@ -22,8 +22,8 @@
 #' \code{(DATA_REFERENCIA, TABLE_NAME)}: \code{VALIDATED} com as contagens antes da
 #' carga e \code{LOADED} na mesma transação da carga. No \code{APPEND}, mês que já tem
 #' linhas interrompe sem inserir. Os templates são
-#' \code{oracle_append_TABLE_FROM_STAGE.sql} e
-#' \code{oracle_merge_TABLE_FROM_STAGE.sql}, executados por
+#' \code{oracle_insert_table_from_stage.sql} e
+#' \code{oracle_merge_table_from_stage.sql}, executados por
 #' \code{DuckdbOracleExecuteTemplate()}.
 #'
 #' @section Flow Chart:
@@ -141,7 +141,7 @@ InsertTableOracle <- function(auditTable, tableStructure, uniqueKey){
   LoggerPipelineBlock("APPEND: insere as linhas da _STAGE em uma unica transacao, com limite, ERR$ e manifesto")
   if(isAppend){
     DuckdbOracleExecuteTemplate(
-      fileTemplate = "oracle_append_TABLE_FROM_STAGE.sql",
+      fileTemplate = "oracle_insert_table_from_stage.sql",
       tagsTemplate = insertTags
     )
   }
@@ -177,7 +177,7 @@ InsertTableOracle <- function(auditTable, tableStructure, uniqueKey){
   # Executa o MERGE em uma unica transacao, com limite, ERR$ e manifesto
   if(!isAppend){
     DuckdbOracleExecuteTemplate(
-      fileTemplate = "oracle_merge_TABLE_FROM_STAGE.sql",
+      fileTemplate = "oracle_merge_table_from_stage.sql",
       tagsTemplate = c(
         insertTags,
         list(

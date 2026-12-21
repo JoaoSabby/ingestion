@@ -35,7 +35,7 @@
 #'   "TemplateRead_fluxo")`
 #'
 #' @param fileTemplate Vetor de caracteres de comprimento 1 com o nome do
-#'   arquivo sem a extensão `.template` (ex.: `"query_execution_plan.sql"`).
+#'   arquivo sem a extensão `.template` (ex.: `"oracle_query_execution_plan.sql"`).
 #'
 #' @returns Vetor de caracteres de comprimento 1 com o conteúdo do template, sem o
 #'   cabeçalho de documentação, com as linhas unidas por `"\n"`.

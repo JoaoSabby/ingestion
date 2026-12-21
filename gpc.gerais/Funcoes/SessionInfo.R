@@ -45,7 +45,7 @@ SessionInfo <- function(){
 
   # Versao do DuckDB
   duckdbVersion <- DuckdbGetQueryTemplate(
-    fileTemplate = "duckdb_select_DUCKDB_VERSION.sql",
+    fileTemplate = "duckdb_query_duckdb_version.sql",
     logger = FALSE
   )
 

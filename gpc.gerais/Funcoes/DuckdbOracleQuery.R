@@ -71,7 +71,7 @@ DuckdbOracleQuery <- function(querySQL, logger = TRUE){
 
   # Resultado da consulta
   queryResult <- DuckdbGetQueryTemplate(
-    fileTemplate = "duckdb_select_ORACLE_QUERY.sql",
+    fileTemplate = "duckdb_query_oracle_query.sql",
     tagsTemplate = list(tag_query_literal = queryLiteral),
     logger = FALSE
   )

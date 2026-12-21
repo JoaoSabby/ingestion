@@ -9,7 +9,7 @@
 #'
 #' @details
 #' O arquivo deve existir; caso contrário, a função interrompe. O caminho absoluto
-#' entra no template \code{duckdb_select_YAML_FILE.sql} com as aspas simples escapadas.
+#' entra no template \code{duckdb_query_yaml_file.sql} com as aspas simples escapadas.
 #' O documento é lido como uma linha com uma coluna por chave; mais de um documento
 #' interrompe a leitura. As colunas são convertidas em lista de valores simples.
 #'
@@ -64,7 +64,7 @@ ReadYamlFile <- function(yamlFile){
 
   # Le o documento como uma linha com uma coluna por chave
   yamlData <- DuckdbGetQueryTemplate(
-    fileTemplate = "duckdb_select_YAML_FILE.sql",
+    fileTemplate = "duckdb_query_yaml_file.sql",
     tagsTemplate = list(tag_yaml_file_path = yamlFilePath)
   )
 

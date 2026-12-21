@@ -13,7 +13,7 @@
 #'
 #' 1. Confere que a tabela tipada `<TABELA>_TYPE` tem todas as colunas da tabela oficial;
 #'    a falta de coluna (sem origem no TXT nem no enriquecimento) interrompe com erro.
-#' 1. Recria a `_STAGE` por CTAS (`oracle_create_TABLE_STAGE.sql`), sem índices, em
+#' 1. Recria a `_STAGE` por CTAS (`oracle_create_table_stage.sql`), sem índices, em
 #'    `NOLOGGING`, com `LINE_NUMBER` e tipos largos que aceitam nulo
 #'    (`VARCHAR2(4000 BYTE)`, `NUMBER(38,s)`, `DATE`, `TIMESTAMP(6)`), para que todo
 #'    valor chegue ao Oracle e seja reprovado pelas constraints, e não pela cópia.
@@ -22,7 +22,7 @@
 #'    (`PRECISION`: \eqn{|x| < 10^{p-s}}) e os `CHECK` da oficial, com nomes
 #'    `ST_<TABLE_CODE>_<n>`.
 #' 1. Copia as linhas tipadas sem apontamento na tabela longa `<TABELA>_FINDING` por
-#'    `COPY ... (FORMAT ORADUCK)` em caminho direto (`duckdb_copy_TABLE_STAGE.sql`), no
+#'    `COPY ... (FORMAT ORADUCK)` em caminho direto (`duckdb_copy_table_stage.sql`), no
 #'    schema `Sys.getenv("ORACLE_DB_NAME")`, sem nome de schema escrito no código.
 #' 1. Confere a contagem da `_STAGE` contra as linhas sem apontamento.
 #'
@@ -103,7 +103,7 @@ CopyTableStageOracle <- function(dataBatch, tableStructure){
 
   # Recria a _STAGE com LINE_NUMBER e as colunas da oficial
   DuckdbOracleExecuteTemplate(
-    fileTemplate = "oracle_create_TABLE_STAGE.sql",
+    fileTemplate = "oracle_create_table_stage.sql",
     tagsTemplate = list(
       tag_table_name = dataBatch$TABLE_NAME,
       tag_column_definitions = stri_flatten(
@@ -173,7 +173,7 @@ CopyTableStageOracle <- function(dataBatch, tableStructure){
   # Cria as constraints desabilitadas, validadas depois pela ValidateTableStageOracle
   if(nrow(stageConstraints) > 0L){
     DuckdbOracleExecuteTemplate(
-      fileTemplate = "oracle_alter_TABLE_STAGE_CONSTRAINT.sql",
+      fileTemplate = "oracle_alter_table_stage_constraint_add.sql",
       tagsTemplate = list(
         tag_table_name = dataBatch$TABLE_NAME,
         tag_constraint_definitions = stri_flatten(
@@ -190,7 +190,7 @@ CopyTableStageOracle <- function(dataBatch, tableStructure){
   ## Copia para a _STAGE as linhas sem apontamento, em direct path
   LoggerPipelineBlock("Copia para a _STAGE as linhas sem apontamento, em direct path")
   DuckdbExecuteTemplate(
-    fileTemplate = "duckdb_copy_TABLE_STAGE.sql",
+    fileTemplate = "duckdb_copy_table_stage.sql",
     tagsTemplate = list(
       tag_table_name = dataBatch$TABLE_NAME,
       tag_oracle_schema = Sys.getenv("ORACLE_DB_NAME"),
@@ -222,7 +222,7 @@ CopyTableStageOracle <- function(dataBatch, tableStructure){
 
   # Linhas na _STAGE, contadas no Oracle
   stageRowCount <- DuckdbOracleQueryTemplate(
-    fileTemplate = "oracle_select_TABLE_STAGE_COUNT.sql",
+    fileTemplate = "oracle_query_table_stage_count.sql",
     tagsTemplate = list(
       tag_table_name = dataBatch$TABLE_NAME
     )

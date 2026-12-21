@@ -30,7 +30,7 @@
 #'
 #' ### Instalação e uso
 #'
-#' - Executar depois de `oracle_config_session_base.sql.template`, no mesmo esquema.
+#' - Executar depois de `oracle_create_procedure_CONFIG_SESSION_OLAP_BASE.sql.template`, no mesmo esquema.
 #' - ROracle: `BEGIN CONFIG_SESSION_OLAP_READ; END;` antes das consultas, na mesma
 #'   conexão.
 #' - Extensões `oracle` e `oraduck`: um `SELECT` não roda dentro de bloco PL/SQL, e a

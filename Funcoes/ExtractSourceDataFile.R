@@ -13,11 +13,11 @@
 #' pela \code{\link{DropWorkTables}} no Teardown. No reprocesso, o arquivo existente é
 #' sobrescrito. O tamanho é lido em bytes como `integer64`, e o hash, calculado por
 #' \code{\link{FileSha256}}, identifica o arquivo no manifesto
-#' (`oracle_update_DI_INGEST_MANIFEST_EXTRACTED.sql`).
+#' (`oracle_update_DI_INGEST_MANIFEST_extracted.sql`).
 #'
 #' Arquivo igual (só MERGE): o último manifesto `CONCLUDED` de outro mês da tabela, pelo
 #' `DATA_REFERENCIA` mais recente, tem o mesmo `FILE_SHA256`. O manifesto do mês é concluído
-#' com as contagens copiadas (`oracle_update_DI_INGEST_MANIFEST_SAME_FILE.sql`), a pasta
+#' com as contagens copiadas (`oracle_update_DI_INGEST_MANIFEST_same_file.sql`), a pasta
 #' extraída e o schema de trabalho são apagados e `ConfigSet("pipeline_concluded")` recebe
 #' `TRUE`. Os nós seguintes são dispensados pela \code{\link{HookOuterOperation}}.
 #'
@@ -85,7 +85,7 @@ ExtractSourceDataFile <- function(sourceZipHash){
   ## Grava a origem no manifesto e passa a fase para EXTRACTED
   LoggerPipelineBlock("Grava a origem no manifesto e passa a fase para EXTRACTED")
   DuckdbOracleExecuteTemplate(
-    fileTemplate = "oracle_update_DI_INGEST_MANIFEST_EXTRACTED.sql",
+    fileTemplate = "oracle_update_DI_INGEST_MANIFEST_extracted.sql",
     tagsTemplate = list(
       tag_data_referencia = as.character(sourceZipHash$DATA_REFERENCIA),
       tag_table_name = sourceZipHash$TABLE_NAME,
@@ -143,7 +143,7 @@ ExtractSourceDataFile <- function(sourceZipHash){
   # Conclui o manifesto do mes sem carga
   if(isSameFile){
     DuckdbOracleExecuteTemplate(
-      fileTemplate = "oracle_update_DI_INGEST_MANIFEST_SAME_FILE.sql",
+      fileTemplate = "oracle_update_DI_INGEST_MANIFEST_same_file.sql",
       tagsTemplate = list(
         tag_data_referencia = as.character(sourceZipHash$DATA_REFERENCIA),
         tag_table_name = sourceZipHash$TABLE_NAME,
@@ -156,7 +156,7 @@ ExtractSourceDataFile <- function(sourceZipHash){
   if(isSameFile){
     DirDelete(pathExtract)
     DuckdbExecuteTemplate(
-      fileTemplate = "duckdb_drop_SCHEMA.sql",
+      fileTemplate = "duckdb_drop_schema.sql",
       tagsTemplate = list(
         tag_catalog = "dk",
         tag_schema = "INGESTION"

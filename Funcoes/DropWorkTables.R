@@ -10,7 +10,7 @@
 #' @details
 #' A pasta `<store>/extracted_txt` é removida e conferida por \code{\link{DirDelete}};
 #' se continuar existindo, a função interrompe com erro. O schema é apagado com todas as
-#' suas tabelas (`duckdb_drop_SCHEMA.sql`) e a `_STAGE` por `oracle_drop_TABLE_STAGE.sql`;
+#' suas tabelas (`duckdb_drop_schema.sql`) e a `_STAGE` por `oracle_drop_table_stage.sql`;
 #' os dois templates toleram objeto inexistente, como no caminho da partição já carregada.
 #' Por fim, apaga as chaves `pipeline_` da configuração. Roda depois do manifesto
 #' fechado (`CONCLUDED` ou `REGISTERED`), de modo que a limpeza nunca apaga dados de uma
@@ -56,7 +56,7 @@ DropWorkTables <- function(concludedManifest){
   ## Remove o schema de trabalho do motor de processamento, com todas as suas tabelas
   LoggerPipelineBlock("Remove o schema de trabalho do motor de processamento, com todas as suas tabelas")
   DuckdbExecuteTemplate(
-    fileTemplate = "duckdb_drop_SCHEMA.sql",
+    fileTemplate = "duckdb_drop_schema.sql",
     tagsTemplate = list(
       tag_catalog = "dk",
       tag_schema = "INGESTION"
@@ -66,7 +66,7 @@ DropWorkTables <- function(concludedManifest){
   ## Remove a _STAGE da tabela no Oracle
   LoggerPipelineBlock("Remove a _STAGE da tabela no Oracle")
   DuckdbOracleExecuteTemplate(
-    fileTemplate = "oracle_drop_TABLE_STAGE.sql",
+    fileTemplate = "oracle_drop_table_stage.sql",
     tagsTemplate = list(
       tag_table_name = concludedManifest$TABLE_NAME
     )

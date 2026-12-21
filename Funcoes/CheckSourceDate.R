@@ -9,7 +9,7 @@
 #'
 #' @details
 #' Confere todas as linhas da tabela tipada contra o mês da carga, por
-#' `duckdb_insert_DATA_FINDING_DATE.sql`, e acrescenta as divergências à tabela longa de
+#' `duckdb_insert_data_finding_date.sql`, e acrescenta as divergências à tabela longa de
 #' apontamentos. A data que não converteu já foi apontada como `CONVERSION`. Quando o TXT
 #' não traz a coluna, nada é conferido (no APPEND a coluna entra com o mês da carga).
 #'
@@ -49,7 +49,7 @@ CheckSourceDate <- function(dataFinding, columnMapping){
   # Acrescenta as divergencias a tabela de apontamentos
   if(hasMonthColumn){
     DuckdbExecuteTemplate(
-      fileTemplate = "duckdb_insert_DATA_FINDING_DATE.sql",
+      fileTemplate = "duckdb_insert_data_finding_date.sql",
       quackCatalog = "dk",
       tagsTemplate = list(
         tag_table_name = dataFinding$TABLE_NAME,

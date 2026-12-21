@@ -192,7 +192,7 @@ CastDataType <- function(sourceData, columnMapping){
   ## Cria a tabela tipada e os apontamentos numa leitura
   LoggerPipelineBlock("Cria a tabela tipada e os apontamentos numa leitura")
   DuckdbExecuteTemplate(
-    fileTemplate = "duckdb_create_TABLE_DATA_TYPE.sql",
+    fileTemplate = "duckdb_create_table_data_type.sql",
     quackCatalog = "dk",
     tagsTemplate = list(
       tag_table_name = sourceData$TABLE_NAME,

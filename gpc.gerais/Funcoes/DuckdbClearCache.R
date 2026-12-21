@@ -10,7 +10,7 @@
 #' @details
 #' O cliente quack mantém em cache o catálogo do servidor; sem a limpeza, um worker do
 #' \code{crew} não vê a tabela criada pelo nó anterior em outro worker. A consulta usa
-#' o template \code{duckdb_select_QUACK_CLEAR_CACHE.sql} com \code{logger = FALSE},
+#' o template \code{duckdb_query_quack_clear_cache.sql} com \code{logger = FALSE},
 #' pois roda antes do logger configurado no hook.
 #'
 #' @section Flow Chart:
@@ -37,7 +37,7 @@ DuckdbClearCache <- function(){
   ## Descarta o catalogo remoto guardado pelo cliente quack, para enxergar as tabelas criadas
   ## por outros processos
   DuckdbGetQueryTemplate(
-    fileTemplate = "duckdb_select_QUACK_CLEAR_CACHE.sql",
+    fileTemplate = "duckdb_query_quack_clear_cache.sql",
     logger = FALSE
   )
 

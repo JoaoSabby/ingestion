@@ -40,7 +40,7 @@
 #'
 #' @examples
 #' \dontrun{
-#' ingestRunId <- DuckdbGetQueryTemplate(fileTemplate = "duckdb_select_UUIDV7.sql")$ID
+#' ingestRunId <- DuckdbGetQueryTemplate(fileTemplate = "duckdb_query_uuidv7.sql")$ID
 #' }
 #'
 #' @export

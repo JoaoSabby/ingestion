@@ -14,7 +14,7 @@
 #' `FOR (DATE '<DATA_REFERENCIA>')`, renomeada para
 #' `P_<TABELA>_DATA_REFERENCIA_<AAAAMMDD>`; no MERGE é a única `P_ALL`, reaberta pelo
 #' bloco da carga e selada de novo aqui. A operação usa o template
-#' `oracle_alter_PARTITION_READ_ONLY.sql`, sobre `USER_TAB_PARTITIONS`. Partições somente
+#' `oracle_alter_partition_read_only.sql`, sobre `USER_TAB_PARTITIONS`. Partições somente
 #' leitura são recurso do Oracle a partir da versão 12.2.
 #'
 #' @section Flow Chart:
@@ -72,7 +72,7 @@ SealTableOracle <- function(reconciledTable, targetTable){
   ## Nomeia a particao e a fecha para escrita
   LoggerPipelineBlock("Nomeia a particao e a fecha para escrita")
   DuckdbOracleExecuteTemplate(
-    fileTemplate = "oracle_alter_PARTITION_READ_ONLY.sql",
+    fileTemplate = "oracle_alter_partition_read_only.sql",
     tagsTemplate = list(
       tag_table_name = targetTable$TABLE_NAME,
       tag_partition_name = partitionName,
