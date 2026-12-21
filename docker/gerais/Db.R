@@ -63,7 +63,7 @@ Db <- function(tableName, schemaName = NULL, exibirTabela = TRUE){
   ## Nome sem ponto ou invalido: tabela do Oracle. Substituto de teste da Db corporativa,
   ## que le pelo ROracle; no Docker le pelo catalogo ora e exibirTabela e ignorado
   if(is.null(schemaName)){
-    schemaName <- Sys.getenv("ORACLE_DB_NAME")
+    schemaName <- Sys.getenv("GPC_ORACLE_DB_SCHE")
   }
 
   # Catalogo ora, schema e tabela
