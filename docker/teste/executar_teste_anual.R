@@ -58,7 +58,7 @@ unlink(list.files(pathInput, full.names = TRUE))
 dir.create(pathFailed, showWarnings = FALSE)
 
 # O teste exige o limite de 2% da configuracao
-configLines <- readLines("/soft/bdq/link/ufrgs/gpc.ingestion/config.yaml")
+configLines <- readLines("/soft/bdq/link/ufrgs/gpc.ingestion/Sources/config.yaml")
 stopifnot(any(grepl("^max_rejected_pct: 2$", configLines)))
 
 # Estagio de cada tabela antes do teste, devolvido no fim para os testes seguintes

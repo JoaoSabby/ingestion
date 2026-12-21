@@ -45,19 +45,19 @@ source("docker/teste/CheckVoilaProgress.R")
 # Configuracao original, com o limite de 2% de volta quando uma execucao interrompida o
 # deixou em 100; os cenarios 1 a 6 rejeitam linhas de proposito e rodam sem limite
 configLines <- stri_replace_first_regex(
-  str = readLines("config.yaml"),
+  str = readLines("Sources/config.yaml"),
   pattern = "^max_rejected_pct: 100$",
   replacement = "max_rejected_pct: 2"
 )
 writeLines(
   stri_replace_first_regex(configLines, "^max_rejected_pct:.*$", "max_rejected_pct: 100"),
-  "config.yaml"
+  "Sources/config.yaml"
 )
 
 # Cenarios 1 a 6; a configuracao original volta mesmo quando um cenario falha
 tryCatch(
   expr = source("docker/teste/executar_cenarios.R"),
-  finally = writeLines(configLines, "config.yaml")
+  finally = writeLines(configLines, "Sources/config.yaml")
 )
 
 message("\n#### 7. IngestCurrent: mes 2026-12, limite de 2% de rejeitadas e arquivo repetido")

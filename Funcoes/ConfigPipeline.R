@@ -1,7 +1,7 @@
 #' @title Carregar e conferir a configuração do pipeline
 #'
 #' @usage
-#' ConfigPipeline(configFile = "config.yaml")
+#' ConfigPipeline(configFile = "Sources/config.yaml")
 #'
 #' @description
 #' Lê o arquivo de configuração do projeto, confere chaves e valores e grava cada chave
@@ -25,7 +25,7 @@
 #' `r flow_embed(flow_view(ConfigPipeline, code = FALSE), "ConfigPipeline")`
 #'
 #' @param configFile Texto escalar com o caminho do arquivo YAML (padrão
-#'   `"config.yaml"`).
+#'   `"Sources/config.yaml"`).
 #'
 #' @return `TRUE`, de forma invisível, quando a configuração foi gravada.
 #'
@@ -44,7 +44,7 @@
 #' }
 #'
 #' @export
-ConfigPipeline <- function(configFile = "config.yaml"){
+ConfigPipeline <- function(configFile = "Sources/config.yaml"){
 
   ## Le o arquivo de configuracao do projeto
   pipelineConfig <- ReadYamlFile(

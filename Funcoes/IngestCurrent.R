@@ -66,7 +66,7 @@ IngestCurrent <- function(){
   # Pasta da trava no store, com o caminho lido direto do arquivo de configuracao
   lockPath <- CreateIngestionLock(
     lockDescription = "IngestCurrent",
-    lockPath = file.path(ReadYamlFile("config.yaml")$path_store, "pipeline.lock")
+    lockPath = file.path(ReadYamlFile("Sources/config.yaml")$path_store, "pipeline.lock")
   )
 
   # Libera a trava ao final da ingestao, mesmo com erro
@@ -87,7 +87,7 @@ IngestCurrent <- function(){
 
   # Informa a busca dos ZIPs
   cli_progress_message(
-    "Busca arquivos zips disponíveis para extração de txt das tabelas {.file ./config.yaml}"
+    "Busca arquivos zips disponíveis para extração de txt das tabelas {.file ./Sources/config.yaml}"
   )
 
   # ZIPs disponiveis na entrada

@@ -78,7 +78,6 @@ PublishAudit <- function(stageExceptions){
   # Arquivo do contrato, na pasta Sources do projeto
   contractFile <- file.path(
     dirname(tar_path_script()),
-    "Sources",
     "contract_DI_INGEST_AUDIT_AUDIT_CONTENT.json"
   )
 

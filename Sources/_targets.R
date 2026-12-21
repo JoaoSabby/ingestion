@@ -24,7 +24,7 @@
 #' (`WORKER`) e para a `LoggerPipelineError` saber quando há log do crew.
 #'
 #' O script é chamado pela `tar_make()` com o caminho completo
-#' `/soft/bdq/link/ufrgs/gpc.ingestion/_targets.R`.
+#' `/soft/bdq/link/ufrgs/gpc.ingestion/Sources/_targets.R`.
 #'
 #' @references
 #' Landau, W. M. (2021). The targets R package. Journal of Open Source Software, 6(57),

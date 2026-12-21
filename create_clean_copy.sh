@@ -3,8 +3,8 @@
 #'
 #' @description
 #' Clona o repositório em `SandBox/testes` e deixa na cópia somente os arquivos de execução:
-#' `_Main.R`, `_Setup.R`, `_targets.R`, `config.yaml` e as pastas `Funcoes`, `Sources`,
-#' `gpc.gerais` e `gpc.templates`. Todo o resto (controle de versão, ambiente de teste,
+#' `_Main.R`, `_Setup.R` e as pastas `Funcoes` e `Sources` (com o `_targets.R` e o
+#' `config.yaml`). Todo o resto (controle de versão, ambiente de teste,
 #' documentação e instruções de revisores) é removido.
 #'
 #' @details
@@ -44,7 +44,7 @@ v_url_repo="https://github.com/JoaoSabby/gpc.ingestion.git"
 v_path_copy="SandBox/testes"
 
 # Itens mantidos na raiz da copia
-v_list_keep=(_Main.R _Setup.R _targets.R config.yaml Funcoes Sources gpc.gerais gpc.templates)
+v_list_keep=(_Main.R _Setup.R Funcoes Sources)
 
 # Termos que nao podem restar na copia
 v_regex_trace="\b(git|github|docker|claude|codex|gemini|anthropic|openai|agents?)\b"
