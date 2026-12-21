@@ -1,0 +1,932 @@
+/*
+#' @title Gera o DDL otimizado de uma tabela a partir dos dados e o roteiro de troca
+#'
+#' @description
+#' Lê os dados atuais da tabela e escreve em `DBMS_OUTPUT` um script completo para
+#' recriá-la com a estrutura mais enxuta que os dados permitem: relatório numerado por
+#' coluna, `CREATE TABLE <tabela>_NEW` no padrão físico do projeto, `INSERT` com hint `APPEND`,
+#' conferência de contagem com `DROP` protegido, `RENAME`, índices, constraints
+#' (`PRIMARY KEY` e `UNIQUE` com `USING INDEX`, `FOREIGN KEY`, `CHECK`), comentários,
+#' grants e estatísticas. O bloco só lê: não cria, não altera e não remove objetos
+#' (coleta estatísticas da tabela apenas quando `GATHER_STATS` = `S`).
+#'
+#' @details
+#' Uma única varredura em paralelo (`DBMS_SQL`) mede, por coluna: nulos, mínimo e máximo,
+#' dígitos inteiros e casas decimais (`NUMBER`), tamanho em bytes e em caracteres
+#' (`VARCHAR2`), hora e primeiro dia do mês (`DATE`). Os distintos vêm das estatísticas
+#' (`USER_TAB_COLS.NUM_DISTINCT`); só as colunas de texto com até `CHECK_MAX_DISTINCT`
+#' distintos têm a lista de valores lida, para o `CHECK ... IN`.
+#'
+#' Regras das colunas:
+#'
+#' 1. `NUMBER`: `NUMBER(p)` ou `NUMBER(p,s)`, com `p` = maior número de dígitos inteiros
+#'    (mais a folga) + `s`; `s` = escala declarada ou, sem declaração, a maior escala
+#'    encontrada. Só 0 e 1 vira `NUMBER(1)` com `CHECK (... IN (0, 1))`. Coluna de ID
+#'    com mínimo maior que zero ganha `CHECK (... > 0)`.
+#' 1. `VARCHAR2`: tamanho = maior tamanho encontrado (mais a folga), em `BYTE` ou `CHAR`
+#'    conforme a semântica atual, sem passar do tamanho atual. `VARCHAR2` e `CHAR` com até
+#'    `CHECK_MAX_DISTINCT` distintos ganham `CHECK (... IN (...))`; ID não ganha.
+#' 1. `DATA_REFERENCIA` só com primeiro dia do mês ganha
+#'    `CHECK (DATA_REFERENCIA = TRUNC(DATA_REFERENCIA, 'MM'))`.
+#' 1. Demais tipos, colunas virtuais e colunas sempre nulas mantêm o tipo atual.
+#' 1. Sem nulos: `NOT NULL`. ID: nome `ID_*` ou `SEQUENCIA_*`, ou annotation `ID`
+#'    existente; recebe `ANNOTATIONS (ID)`. As demais annotations de coluna são copiadas.
+#' 1. CHECK existente de uma coluna é mantido e substitui o CHECK gerado para ela.
+#'
+#' Ordem das colunas: `DATA_REFERENCIA`, `SEQUENCIA_CLIENTE`, colunas da PK, demais
+#' `NOT NULL` na ordem atual e, por fim, as que aceitam nulo da menos para a mais nula:
+#' nulos no fim da linha não ocupam espaço no bloco.
+#'
+#' Tabela: `PCTFREE 0`, `PARALLEL` em `APPEND`; `PCTFREE 10`, `NOPARALLEL` em `MERGE`
+#' (o `UPDATE` do `MERGE` em bloco cheio e comprimido migra linhas). Com
+#' `DATA_REFERENCIA NOT NULL`: partição mensal por intervalo e, com
+#' `SEQUENCIA_CLIENTE NOT NULL`, subpartição `HASH` em 16. `CLUSTERING` por
+#' `SEQUENCIA_CLIENTE` ou, sem ela, pelas colunas da PK fora `DATA_REFERENCIA`.
+#' Annotations de tabela atuais são copiadas; `TABLE_LOAD_MODE` recebe `APPEND` ou
+#' `MERGE`; tabela presente em `DI_INGEST_MAPPING` recebe `TABLE_ORIGIN 'INGESTION'`.
+#'
+#' Chaves: índices e constraints atuais são recriados com os mesmos nomes. FK sem índice
+#' que a cubra ganha índice com o nome da FK. FK entre duas tabelas de origem ingestion
+#' (`DI_INGEST_MAPPING` ou annotation `TABLE_ORIGIN 'INGESTION'`) vira
+#' `RELY DISABLE NOVALIDATE`; as demais mantêm o estado atual. FKs de outras tabelas do
+#' schema que apontam para a tabela são removidas no bloco do `DROP` e recriadas no fim.
+#'
+#' O `DROP` roda dentro de um bloco que compara `COUNT(*)` das duas tabelas e só segue
+#' se forem iguais; sem `PURGE`, a tabela antiga fica na lixeira
+#' (`FLASHBACK TABLE <tabela> TO BEFORE DROP`). Índice baseado em função e triggers não
+#' são recriados: o relatório avisa. Rode o script gerado em SQLcl ou SQL Developer
+#' (blocos PL/SQL terminados por `/`) e leia o relatório antes de executar.
+#'
+#' Folga zero ajusta o tipo ao dado de hoje: um valor maior numa carga futura é
+#' rejeitado. Use `SLACK_PERCENT` em tabelas que crescem.
+#'
+#' Habilite a saída antes: `SET SERVEROUTPUT ON SIZE UNLIMITED FORMAT WRAPPED`.
+#'
+#' @param TABLE_NAME Bind variable. Nome da tabela, sem schema, no schema da conexão.
+#' @param LOAD_MODE Bind variable. `APPEND` ou `MERGE`; nulo lê `DI_INGEST_MAPPING`,
+#'   depois a annotation `TABLE_LOAD_MODE`, e por fim assume `APPEND`.
+#' @param CHECK_MAX_DISTINCT Bind variable. Máximo de distintos para o `CHECK ... IN`
+#'   das colunas de texto; nulo assume 30.
+#' @param SLACK_PERCENT Bind variable. Folga, em porcentagem, sobre o tamanho de texto e
+#'   os dígitos inteiros encontrados; nulo assume 0.
+#' @param GATHER_STATS Bind variable. `S` coleta as estatísticas da tabela antes da
+#'   análise; `N` usa as que já existem; nulo assume `S`.
+#'
+#' @references
+#' 1. Oracle. SQL Language Reference 19c: CREATE TABLE; annotations_clause.
+#'    https://docs.oracle.com/en/database/oracle/oracle-database/19/sqlrf/CREATE-TABLE.html
+#' 1. Oracle. Database Concepts 19c: Row Format and Size (nulos no fim da linha).
+#'    https://docs.oracle.com/en/database/oracle/oracle-database/19/cncpt/tables-and-table-clusters.html
+#' 1. Oracle. VLDB and Partitioning Guide 19c: Interval and Composite Partitioning.
+#'    https://docs.oracle.com/en/database/oracle/oracle-database/19/vldbg/
+#' 1. Oracle. PL/SQL Packages and Types Reference 19c: DBMS_SQL; DBMS_STATS.
+#'    https://docs.oracle.com/en/database/oracle/oracle-database/19/arpls/
+#'
+#' @md
+#'
+#' @author
+#' {{< include /authors/authors.qmd >}}
+*/
+DECLARE
+  -- Padrao fisico do projeto
+  c_tablespace_data                    CONSTANT VARCHAR2(30) := 'BDQ_001_DUUD';
+  c_tablespace_index                   CONSTANT VARCHAR2(30) := 'BDQ_001_IUUB';
+  c_nl                                 CONSTANT VARCHAR2(1) := CHR(10);
+
+  -- Parametros recebidos por bind variable
+  v_table_name                         VARCHAR2(128) := UPPER(TRIM(:TABLE_NAME));
+  v_load_mode                          VARCHAR2(30) := UPPER(TRIM(:LOAD_MODE));
+  v_check_max_distinct                 PLS_INTEGER := NVL(:CHECK_MAX_DISTINCT, 30);
+  v_slack_percent                      NUMBER := NVL(:SLACK_PERCENT, 0);
+  v_gather_stats                       VARCHAR2(1) := NVL(UPPER(TRIM(:GATHER_STATS)), 'S');
+
+  -- Coluna analisada: dicionario, medidas da varredura e decisao
+  TYPE t_column IS RECORD (
+    column_name                        VARCHAR2(128),
+    quoted_name                        VARCHAR2(130),
+    column_id                          NUMBER,
+    data_type                          VARCHAR2(128),
+    original_type                      VARCHAR2(128),
+    data_scale                         NUMBER,
+    char_length                        NUMBER,
+    char_used                          VARCHAR2(1),
+    is_virtual                         BOOLEAN,
+    data_default                       VARCHAR2(4000),
+    identity_type                      VARCHAR2(10),
+    num_distinct                       NUMBER,
+    family                             VARCHAR2(10),
+    qtd_preenchidos                    NUMBER,
+    medida_1                           NUMBER,
+    medida_2                           NUMBER,
+    medida_3                           NUMBER,
+    medida_4                           NUMBER,
+    qtd_nulos                          NUMBER,
+    is_id                              BOOLEAN,
+    annotations                        VARCHAR2(4000),
+    pk_position                        NUMBER,
+    new_type                           VARCHAR2(128),
+    not_null                           BOOLEAN,
+    check_name                         VARCHAR2(128),
+    check_text                         VARCHAR2(4000),
+    note                               VARCHAR2(4000)
+  );
+  TYPE t_columns IS TABLE OF t_column INDEX BY PLS_INTEGER;
+  TYPE t_positions IS TABLE OF PLS_INTEGER INDEX BY PLS_INTEGER;
+
+  v_cols                               t_columns;
+  v_order                              t_positions;
+  v_script                             CLOB;
+  v_scan_sql                           CLOB;
+  v_cursor                             INTEGER;
+  v_ignorado                           INTEGER;
+  v_valor                              NUMBER;
+  v_qtd_linhas                         NUMBER;
+  v_table_new                          VARCHAR2(128);
+  v_table_q                            VARCHAR2(130);
+  v_table_new_q                        VARCHAR2(130);
+  v_q                                  VARCHAR2(130);
+  v_texto                              VARCHAR2(32767);
+  v_lista                              VARCHAR2(4000);
+  v_lista_colunas                      VARCHAR2(32767);
+  v_separador                          VARCHAR2(10);
+  v_qtd_distintos                      NUMBER;
+  v_digitos                            NUMBER;
+  v_escala                             NUMBER;
+  v_tamanho                            NUMBER;
+  v_pk_name                            VARCHAR2(128);
+  v_pk_columns                         VARCHAR2(4000);
+  v_is_ingestion                       BOOLEAN;
+  v_in_mapping                         BOOLEAN;
+  v_has_origin                         BOOLEAN := FALSE;
+  v_partition_dr                       BOOLEAN := FALSE;
+  v_partition_sc                       BOOLEAN := FALSE;
+  v_clustering                         VARCHAR2(4000);
+  v_annotations_table                  VARCHAR2(4000);
+  v_item                               PLS_INTEGER := 0;
+  v_melhor                             PLS_INTEGER;
+  v_pos                                PLS_INTEGER;
+  v_fim                                PLS_INTEGER;
+  e_table_missing                      EXCEPTION;
+  PRAGMA EXCEPTION_INIT(e_table_missing, -942);
+
+  -- Acrescenta uma linha ao script gerado
+  PROCEDURE p_add(p_linha IN VARCHAR2) IS
+  BEGIN
+    DBMS_LOB.APPEND(v_script, p_linha || c_nl);
+  END;
+
+  -- Nome entre aspas so quando nao for SNAKE_CASE_UPPER simples
+  FUNCTION fn_q(p_nome IN VARCHAR2) RETURN VARCHAR2 IS
+  BEGIN
+    IF REGEXP_LIKE(p_nome, '^[A-Z][A-Z0-9_$#]*$') THEN
+      RETURN p_nome;
+    END IF;
+    RETURN '"' || p_nome || '"';
+  END;
+
+  -- Texto entre apostrofos, com apostrofo interno duplicado
+  FUNCTION fn_literal(p_texto IN VARCHAR2) RETURN VARCHAR2 IS
+  BEGIN
+    RETURN '''' || REPLACE(p_texto, '''', '''''') || '''';
+  END;
+
+  -- Lista de colunas de uma constraint ou indice, na ordem, separada por virgula
+  FUNCTION fn_cons_columns(p_constraint IN VARCHAR2) RETURN VARCHAR2 IS
+    v_resultado VARCHAR2(4000);
+  BEGIN
+    FOR r IN (
+      SELECT COLUMN_NAME
+      FROM USER_CONS_COLUMNS
+      WHERE CONSTRAINT_NAME = p_constraint
+      ORDER BY POSITION
+    ) LOOP
+      v_resultado := v_resultado || CASE WHEN v_resultado IS NOT NULL THEN ', ' END || fn_q(r.COLUMN_NAME);
+    END LOOP;
+    RETURN v_resultado;
+  END;
+
+  FUNCTION fn_ind_columns(p_index IN VARCHAR2, p_with_order IN BOOLEAN) RETURN VARCHAR2 IS
+    v_resultado VARCHAR2(4000);
+  BEGIN
+    FOR r IN (
+      SELECT COLUMN_NAME, DESCEND
+      FROM USER_IND_COLUMNS
+      WHERE INDEX_NAME = p_index
+      ORDER BY COLUMN_POSITION
+    ) LOOP
+      v_resultado := v_resultado || CASE WHEN v_resultado IS NOT NULL THEN ', ' END || fn_q(r.COLUMN_NAME) ||
+        CASE WHEN p_with_order AND r.DESCEND = 'DESC' THEN ' DESC' END;
+    END LOOP;
+    RETURN v_resultado;
+  END;
+
+  -- Tabela de origem ingestion: listada em DI_INGEST_MAPPING ou com annotation TABLE_ORIGIN
+  FUNCTION fn_in_mapping(p_table IN VARCHAR2) RETURN BOOLEAN IS
+    v_qtd NUMBER;
+  BEGIN
+    EXECUTE IMMEDIATE 'SELECT COUNT(*) FROM DI_INGEST_MAPPING WHERE TABLE_NAME = :1'
+      INTO v_qtd USING p_table;
+    RETURN v_qtd > 0;
+  EXCEPTION
+    WHEN e_table_missing THEN
+      RETURN FALSE;
+  END;
+
+  FUNCTION fn_is_ingestion(p_table IN VARCHAR2) RETURN BOOLEAN IS
+    v_qtd NUMBER;
+  BEGIN
+    SELECT COUNT(*)
+    INTO v_qtd
+    FROM USER_ANNOTATIONS_USAGE
+    WHERE OBJECT_NAME = p_table
+      AND OBJECT_TYPE = 'TABLE'
+      AND COLUMN_NAME IS NULL
+      AND UPPER(ANNOTATION_NAME) = 'TABLE_ORIGIN'
+      AND UPPER(ANNOTATION_VALUE) = 'INGESTION';
+    RETURN v_qtd > 0 OR fn_in_mapping(p_table);
+  END;
+
+  -- Estado de uma FK: RELY DISABLE NOVALIDATE entre tabelas ingestion, senao o atual
+  FUNCTION fn_fk_state(
+    p_child IN VARCHAR2, p_parent IN VARCHAR2, p_rely IN VARCHAR2,
+    p_status IN VARCHAR2, p_validated IN VARCHAR2, p_delete_rule IN VARCHAR2
+  ) RETURN VARCHAR2 IS
+    v_estado VARCHAR2(200);
+  BEGIN
+    IF p_delete_rule IN ('CASCADE', 'SET NULL') THEN
+      v_estado := ' ON DELETE ' || p_delete_rule;
+    END IF;
+    IF fn_is_ingestion(p_child) AND fn_is_ingestion(p_parent) THEN
+      RETURN v_estado || ' RELY DISABLE NOVALIDATE';
+    END IF;
+    RETURN v_estado ||
+      CASE WHEN p_rely = 'RELY' THEN ' RELY' END ||
+      CASE WHEN p_status = 'ENABLED' THEN ' ENABLE' ELSE ' DISABLE' END ||
+      CASE WHEN p_validated = 'VALIDATED' THEN ' VALIDATE' ELSE ' NOVALIDATE' END;
+  END;
+
+  -- Indice LOCAL quando a tabela nova e particionada e o indice unico contem as chaves
+  FUNCTION fn_locality(p_columns IN VARCHAR2, p_unique IN BOOLEAN) RETURN VARCHAR2 IS
+  BEGIN
+    IF NOT v_partition_dr THEN
+      RETURN NULL;
+    END IF;
+    IF NOT p_unique THEN
+      RETURN ' LOCAL';
+    END IF;
+    IF INSTR(', ' || p_columns || ',', ', DATA_REFERENCIA,') > 0
+      AND (NOT v_partition_sc OR INSTR(', ' || p_columns || ',', ', SEQUENCIA_CLIENTE,') > 0) THEN
+      RETURN ' LOCAL';
+    END IF;
+    RETURN NULL;
+  END;
+
+  -- Atributos de indice: composto comprimido, de uma coluna sem compressao
+  FUNCTION fn_index_attributes(p_columns IN VARCHAR2) RETURN VARCHAR2 IS
+  BEGIN
+    RETURN ' TABLESPACE ' || c_tablespace_index || ' PCTFREE 0 INITRANS 2 NOLOGGING PARALLEL ' ||
+      CASE WHEN INSTR(p_columns, ',') > 0 THEN 'COMPRESS ADVANCED HIGH' ELSE 'NOCOMPRESS' END;
+  END;
+
+  -- Ordem das colunas: chaves, PK, demais NOT NULL, depois as nulas da menos para a mais nula
+  FUNCTION fn_vem_antes(p_a IN t_column, p_b IN t_column) RETURN BOOLEAN IS
+    FUNCTION fn_grupo(p_c IN t_column) RETURN NUMBER IS
+    BEGIN
+      IF NOT p_c.not_null THEN RETURN 5; END IF;
+      IF p_c.column_name = 'DATA_REFERENCIA' THEN RETURN 1; END IF;
+      IF p_c.column_name = 'SEQUENCIA_CLIENTE' THEN RETURN 2; END IF;
+      IF p_c.pk_position IS NOT NULL THEN RETURN 3; END IF;
+      RETURN 4;
+    END;
+  BEGIN
+    IF fn_grupo(p_a) <> fn_grupo(p_b) THEN
+      RETURN fn_grupo(p_a) < fn_grupo(p_b);
+    END IF;
+    IF fn_grupo(p_a) = 3 THEN
+      RETURN p_a.pk_position < p_b.pk_position;
+    END IF;
+    IF fn_grupo(p_a) = 5 AND p_a.qtd_nulos <> p_b.qtd_nulos THEN
+      RETURN p_a.qtd_nulos < p_b.qtd_nulos;
+    END IF;
+    RETURN p_a.column_id < p_b.column_id;
+  END;
+
+BEGIN
+  DBMS_LOB.CREATETEMPORARY(v_script, TRUE);
+  DBMS_LOB.CREATETEMPORARY(v_scan_sql, TRUE);
+
+  -- 1. Validacao dos parametros
+  v_table_name := DBMS_ASSERT.SIMPLE_SQL_NAME(v_table_name);
+  SELECT COUNT(*) INTO v_valor FROM USER_TABLES WHERE TABLE_NAME = v_table_name;
+  IF v_valor = 0 THEN
+    RAISE_APPLICATION_ERROR(-20001, 'Tabela ' || v_table_name || ' nao existe no schema ' || USER);
+  END IF;
+  IF LENGTH(v_table_name) > 124 THEN
+    RAISE_APPLICATION_ERROR(-20001, 'Nome longo demais para o sufixo _NEW: ' || v_table_name);
+  END IF;
+  v_table_new := v_table_name || '_NEW';
+  v_table_q := fn_q(v_table_name);
+  v_table_new_q := fn_q(v_table_new);
+  v_in_mapping := fn_in_mapping(v_table_name);
+
+  -- 2. Modo de carga: bind, DI_INGEST_MAPPING, annotation atual ou APPEND
+  IF v_load_mode IS NULL AND v_in_mapping THEN
+    EXECUTE IMMEDIATE 'SELECT MAX(LOAD_MODE) FROM DI_INGEST_MAPPING WHERE TABLE_NAME = :1'
+      INTO v_load_mode USING v_table_name;
+  END IF;
+  IF v_load_mode IS NULL THEN
+    SELECT MAX(UPPER(ANNOTATION_VALUE))
+    INTO v_load_mode
+    FROM USER_ANNOTATIONS_USAGE
+    WHERE OBJECT_NAME = v_table_name AND OBJECT_TYPE = 'TABLE'
+      AND COLUMN_NAME IS NULL AND UPPER(ANNOTATION_NAME) = 'TABLE_LOAD_MODE';
+  END IF;
+  v_load_mode := NVL(v_load_mode, 'APPEND');
+  IF v_load_mode NOT IN ('APPEND', 'MERGE') THEN
+    RAISE_APPLICATION_ERROR(-20001, 'LOAD_MODE deve ser APPEND ou MERGE: ' || v_load_mode);
+  END IF;
+
+  -- 3. Estatisticas da tabela, fonte dos distintos
+  IF v_gather_stats = 'S' THEN
+    DBMS_STATS.GATHER_TABLE_STATS(
+      ownname => USER,
+      tabname => v_table_name,
+      estimate_percent => DBMS_STATS.AUTO_SAMPLE_SIZE,
+      method_opt => 'FOR ALL COLUMNS SIZE 1',
+      granularity => 'AUTO',
+      cascade => FALSE,
+      degree => DBMS_STATS.AUTO_DEGREE
+    );
+  END IF;
+
+  -- 4. Chave primaria atual
+  SELECT MAX(CONSTRAINT_NAME)
+  INTO v_pk_name
+  FROM USER_CONSTRAINTS
+  WHERE TABLE_NAME = v_table_name AND CONSTRAINT_TYPE = 'P';
+  IF v_pk_name IS NOT NULL THEN
+    v_pk_columns := fn_cons_columns(v_pk_name);
+  END IF;
+
+  -- 5. Colunas do dicionario e montagem da varredura unica
+  DBMS_LOB.APPEND(v_scan_sql, 'SELECT /*+ PARALLEL */ COUNT(*)');
+  FOR r IN (
+    SELECT c.COLUMN_NAME, c.COLUMN_ID, c.DATA_TYPE, c.DATA_LENGTH, c.DATA_PRECISION,
+           c.DATA_SCALE, c.CHAR_LENGTH, c.CHAR_USED, c.VIRTUAL_COLUMN, c.DATA_DEFAULT_VC,
+           c.IDENTITY_COLUMN, c.NUM_DISTINCT
+    FROM USER_TAB_COLS c
+    WHERE c.TABLE_NAME = v_table_name
+      AND c.HIDDEN_COLUMN = 'NO'
+    ORDER BY c.COLUMN_ID
+  ) LOOP
+    v_pos := v_cols.COUNT + 1;
+    v_cols(v_pos).column_name := r.COLUMN_NAME;
+    v_cols(v_pos).quoted_name := fn_q(r.COLUMN_NAME);
+    v_cols(v_pos).column_id := r.COLUMN_ID;
+    v_cols(v_pos).data_type := r.DATA_TYPE;
+    v_cols(v_pos).data_scale := r.DATA_SCALE;
+    v_cols(v_pos).char_length := r.CHAR_LENGTH;
+    v_cols(v_pos).char_used := r.CHAR_USED;
+    v_cols(v_pos).is_virtual := r.VIRTUAL_COLUMN = 'YES';
+    v_cols(v_pos).data_default := TRIM(r.DATA_DEFAULT_VC);
+    v_cols(v_pos).num_distinct := r.NUM_DISTINCT;
+    v_cols(v_pos).original_type := CASE
+      WHEN r.DATA_TYPE = 'NUMBER' AND r.DATA_PRECISION IS NULL AND r.DATA_SCALE = 0 THEN 'NUMBER(38)'
+      WHEN r.DATA_TYPE = 'NUMBER' AND r.DATA_PRECISION IS NULL THEN 'NUMBER'
+      WHEN r.DATA_TYPE = 'NUMBER' AND NVL(r.DATA_SCALE, 0) = 0 THEN 'NUMBER(' || r.DATA_PRECISION || ')'
+      WHEN r.DATA_TYPE = 'NUMBER' THEN 'NUMBER(' || r.DATA_PRECISION || ',' || r.DATA_SCALE || ')'
+      WHEN r.DATA_TYPE = 'FLOAT' THEN 'FLOAT(' || r.DATA_PRECISION || ')'
+      WHEN r.DATA_TYPE IN ('VARCHAR2', 'CHAR') THEN
+        r.DATA_TYPE || '(' || r.CHAR_LENGTH || CASE WHEN r.CHAR_USED = 'C' THEN ' CHAR)' ELSE ' BYTE)' END
+      WHEN r.DATA_TYPE IN ('NVARCHAR2', 'NCHAR') THEN r.DATA_TYPE || '(' || r.CHAR_LENGTH || ')'
+      WHEN r.DATA_TYPE = 'RAW' THEN 'RAW(' || r.DATA_LENGTH || ')'
+      ELSE r.DATA_TYPE
+    END;
+    v_cols(v_pos).family := CASE
+      WHEN r.VIRTUAL_COLUMN = 'YES' THEN 'OTHER'
+      WHEN r.DATA_TYPE = 'NUMBER' THEN 'NUMBER'
+      WHEN r.DATA_TYPE = 'VARCHAR2' THEN 'TEXT'
+      WHEN r.DATA_TYPE = 'CHAR' THEN 'CHAR'
+      WHEN r.DATA_TYPE = 'DATE' THEN 'DATE'
+      ELSE 'OTHER'
+    END;
+    IF r.IDENTITY_COLUMN = 'YES' THEN
+      SELECT MAX(GENERATION_TYPE) INTO v_texto
+      FROM USER_TAB_IDENTITY_COLS
+      WHERE TABLE_NAME = v_table_name AND COLUMN_NAME = r.COLUMN_NAME;
+      v_cols(v_pos).identity_type := v_texto;
+      v_cols(v_pos).data_default := NULL;
+    END IF;
+
+    -- Annotations de coluna atuais
+    FOR a IN (
+      SELECT ANNOTATION_NAME, ANNOTATION_VALUE
+      FROM USER_ANNOTATIONS_USAGE
+      WHERE OBJECT_NAME = v_table_name AND OBJECT_TYPE = 'TABLE' AND COLUMN_NAME = r.COLUMN_NAME
+      ORDER BY ANNOTATION_NAME
+    ) LOOP
+      v_cols(v_pos).annotations := v_cols(v_pos).annotations ||
+        CASE WHEN v_cols(v_pos).annotations IS NOT NULL THEN ', ' END ||
+        fn_q(UPPER(a.ANNOTATION_NAME)) ||
+        CASE WHEN a.ANNOTATION_VALUE IS NOT NULL THEN ' ' || fn_literal(a.ANNOTATION_VALUE) END;
+      IF UPPER(a.ANNOTATION_NAME) = 'ID' THEN
+        v_cols(v_pos).is_id := TRUE;
+      END IF;
+    END LOOP;
+    -- ID pelo nome ganha a annotation ID quando ainda nao a tem
+    IF v_cols(v_pos).is_id IS NULL THEN
+      v_cols(v_pos).is_id := v_cols(v_pos).family IN ('NUMBER', 'TEXT', 'CHAR')
+        AND (r.COLUMN_NAME LIKE 'ID\_%' ESCAPE '\' OR r.COLUMN_NAME LIKE 'SEQUENCIA\_%' ESCAPE '\');
+      IF v_cols(v_pos).is_id THEN
+        v_cols(v_pos).annotations := 'ID' ||
+          CASE WHEN v_cols(v_pos).annotations IS NOT NULL THEN ', ' || v_cols(v_pos).annotations END;
+      END IF;
+    END IF;
+
+    -- Posicao na PK
+    SELECT MAX(POSITION) INTO v_valor
+    FROM USER_CONS_COLUMNS
+    WHERE CONSTRAINT_NAME = v_pk_name AND COLUMN_NAME = r.COLUMN_NAME;
+    v_cols(v_pos).pk_position := v_valor;
+
+    -- Cinco expressoes por coluna: preenchidos e quatro medidas conforme a familia
+    v_q := v_cols(v_pos).quoted_name;
+    DBMS_LOB.APPEND(v_scan_sql, c_nl || ', COUNT(CASE WHEN ' || v_q || ' IS NOT NULL THEN 1 END), ' ||
+      CASE v_cols(v_pos).family
+        WHEN 'NUMBER' THEN
+          'MIN(' || v_q || '), MAX(' || v_q || '), MAX(LENGTH(TO_CHAR(TRUNC(ABS(' || v_q || '))))), ' ||
+          'MAX(NVL(LENGTH(TO_CHAR(ABS(' || v_q || ') - TRUNC(ABS(' || v_q || ')))) - 1, 0))'
+        WHEN 'DATE' THEN
+          'TO_NUMBER(TO_CHAR(MIN(' || v_q || '), ''YYYYMMDD'')), TO_NUMBER(TO_CHAR(MAX(' || v_q || '), ''YYYYMMDD'')), ' ||
+          'COUNT(CASE WHEN ' || v_q || ' <> TRUNC(' || v_q || ') THEN 1 END), ' ||
+          'COUNT(CASE WHEN ' || v_q || ' <> TRUNC(' || v_q || ', ''MM'') THEN 1 END)'
+        WHEN 'OTHER' THEN 'NULL, NULL, NULL, NULL'
+        ELSE
+          'MIN(LENGTHB(' || v_q || ')), MAX(LENGTHB(' || v_q || ')), MAX(LENGTH(' || v_q || ')), NULL'
+      END);
+  END LOOP;
+  DBMS_LOB.APPEND(v_scan_sql, c_nl || 'FROM ' || v_table_q);
+
+  -- 6. Varredura unica em paralelo com DBMS_SQL, todas as medidas como NUMBER
+  v_cursor := DBMS_SQL.OPEN_CURSOR;
+  DBMS_SQL.PARSE(v_cursor, v_scan_sql, DBMS_SQL.NATIVE);
+  FOR i IN 1 .. 1 + 5 * v_cols.COUNT LOOP
+    DBMS_SQL.DEFINE_COLUMN(v_cursor, i, v_valor);
+  END LOOP;
+  v_ignorado := DBMS_SQL.EXECUTE_AND_FETCH(v_cursor);
+  DBMS_SQL.COLUMN_VALUE(v_cursor, 1, v_qtd_linhas);
+  FOR i IN 1 .. v_cols.COUNT LOOP
+    DBMS_SQL.COLUMN_VALUE(v_cursor, 5 * i - 3, v_cols(i).qtd_preenchidos);
+    DBMS_SQL.COLUMN_VALUE(v_cursor, 5 * i - 2, v_cols(i).medida_1);
+    DBMS_SQL.COLUMN_VALUE(v_cursor, 5 * i - 1, v_cols(i).medida_2);
+    DBMS_SQL.COLUMN_VALUE(v_cursor, 5 * i, v_cols(i).medida_3);
+    DBMS_SQL.COLUMN_VALUE(v_cursor, 5 * i + 1, v_cols(i).medida_4);
+    v_cols(i).qtd_nulos := v_qtd_linhas - v_cols(i).qtd_preenchidos;
+  END LOOP;
+  DBMS_SQL.CLOSE_CURSOR(v_cursor);
+  IF v_qtd_linhas = 0 THEN
+    RAISE_APPLICATION_ERROR(-20002, 'Tabela ' || v_table_name || ' vazia: nao ha dados para guiar o DDL');
+  END IF;
+
+  -- 7. Decisao de tipo, nulidade e CHECK por coluna
+  FOR i IN 1 .. v_cols.COUNT LOOP
+    v_cols(i).new_type := v_cols(i).original_type;
+    v_cols(i).not_null := v_cols(i).qtd_nulos = 0 OR v_cols(i).identity_type IS NOT NULL;
+    v_cols(i).check_name := SUBSTR('CK_' || v_table_name || '_' || REGEXP_REPLACE(UPPER(v_cols(i).column_name), '[^A-Z0-9_]', ''), 1, 128);
+    v_q := v_cols(i).quoted_name;
+
+    IF v_cols(i).qtd_preenchidos = 0 THEN
+      v_cols(i).note := 'sempre nula: avaliar remocao';
+    ELSIF v_cols(i).family = 'NUMBER' THEN
+      v_escala := GREATEST(NVL(v_cols(i).data_scale, v_cols(i).medida_4), 0);
+      v_digitos := CEIL(v_cols(i).medida_3 * (1 + v_slack_percent / 100));
+      IF v_cols(i).medida_1 >= 0 AND v_cols(i).medida_2 <= 1 AND v_cols(i).medida_4 = 0 THEN
+        v_cols(i).new_type := 'NUMBER(1)';
+        v_cols(i).check_text := v_q || ' IN (0, 1)';
+      ELSIF v_escala = 0 THEN
+        v_cols(i).new_type := 'NUMBER(' || LEAST(GREATEST(v_digitos, 1), 38) || ')';
+      ELSE
+        v_cols(i).new_type := 'NUMBER(' || LEAST(v_digitos + v_escala, 38) || ',' || v_escala || ')';
+      END IF;
+      IF v_cols(i).is_id AND v_cols(i).medida_1 > 0 AND v_cols(i).medida_4 = 0 AND v_cols(i).check_text IS NULL THEN
+        v_cols(i).check_text := v_q || ' > 0';
+      END IF;
+      v_cols(i).note := 'min ' || v_cols(i).medida_1 || ', max ' || v_cols(i).medida_2 ||
+        ', digitos inteiros ' || v_cols(i).medida_3 || ', escala encontrada ' || v_cols(i).medida_4;
+    ELSIF v_cols(i).family IN ('TEXT', 'CHAR') THEN
+      IF v_cols(i).family = 'TEXT' THEN
+        v_tamanho := CASE WHEN v_cols(i).char_used = 'C' THEN v_cols(i).medida_3 ELSE v_cols(i).medida_2 END;
+        v_tamanho := LEAST(GREATEST(CEIL(v_tamanho * (1 + v_slack_percent / 100)), 1), v_cols(i).char_length);
+        v_cols(i).new_type := 'VARCHAR2(' || v_tamanho || CASE WHEN v_cols(i).char_used = 'C' THEN ' CHAR)' ELSE ' BYTE)' END;
+      END IF;
+      v_cols(i).note := 'bytes ' || v_cols(i).medida_1 || ' a ' || v_cols(i).medida_2 ||
+        ', caracteres ate ' || v_cols(i).medida_3 || ', distintos ' || NVL(TO_CHAR(v_cols(i).num_distinct), 'sem estatistica');
+      -- Lista de valores so para poucos distintos pela estatistica
+      IF NOT v_cols(i).is_id AND v_cols(i).num_distinct BETWEEN 1 AND v_check_max_distinct THEN
+        BEGIN
+          EXECUTE IMMEDIATE
+            'SELECT /*+ PARALLEL */ COUNT(DISTINCT ' || v_q || '), ' ||
+            'LISTAGG(DISTINCT ''''''''|| REPLACE(' || v_q || ', '''''''', '''''''''''') || '''''''', '', '') ' ||
+            'WITHIN GROUP (ORDER BY ' || v_q || ') FROM ' || v_table_q
+            INTO v_qtd_distintos, v_lista;
+          IF v_qtd_distintos <= v_check_max_distinct THEN
+            v_cols(i).check_text := v_q || ' IN (' || v_lista || ')';
+          END IF;
+        EXCEPTION
+          WHEN OTHERS THEN
+            -- Lista maior que 4000 bytes: segue sem CHECK
+            IF SQLCODE <> -1489 THEN RAISE; END IF;
+        END;
+      END IF;
+    ELSIF v_cols(i).family = 'DATE' THEN
+      v_cols(i).note := 'de ' || v_cols(i).medida_1 || ' a ' || v_cols(i).medida_2 ||
+        ', com hora ' || v_cols(i).medida_3 || ', fora do dia 1 ' || v_cols(i).medida_4;
+      IF v_cols(i).column_name = 'DATA_REFERENCIA' AND v_cols(i).medida_4 = 0 THEN
+        v_cols(i).check_text := 'DATA_REFERENCIA = TRUNC(DATA_REFERENCIA, ''MM'')';
+      END IF;
+    END IF;
+
+    -- CHECK atual de uma so coluna prevalece sobre o gerado
+    IF v_cols(i).check_text IS NOT NULL THEN
+      v_texto := v_cols(i).column_name;
+      v_lista := v_cols(i).check_name;
+      SELECT COUNT(*) INTO v_valor
+      FROM USER_CONSTRAINTS k
+      WHERE k.TABLE_NAME = v_table_name
+        AND k.CONSTRAINT_TYPE = 'C'
+        AND (k.CONSTRAINT_NAME = v_lista
+             OR (k.SEARCH_CONDITION_VC NOT LIKE '% IS NOT NULL'
+                 AND (SELECT COUNT(*) FROM USER_CONS_COLUMNS u WHERE u.CONSTRAINT_NAME = k.CONSTRAINT_NAME) = 1
+                 AND EXISTS (SELECT 1 FROM USER_CONS_COLUMNS u
+                             WHERE u.CONSTRAINT_NAME = k.CONSTRAINT_NAME AND u.COLUMN_NAME = v_texto)));
+      IF v_valor > 0 THEN
+        v_cols(i).note := v_cols(i).note || '; CHECK atual mantido';
+        v_cols(i).check_text := NULL;
+      END IF;
+    END IF;
+  END LOOP;
+
+  -- 8. Ordem final das colunas por selecao
+  FOR i IN 1 .. v_cols.COUNT LOOP
+    v_order(i) := i;
+  END LOOP;
+  FOR i IN 1 .. v_cols.COUNT - 1 LOOP
+    v_melhor := i;
+    FOR j IN i + 1 .. v_cols.COUNT LOOP
+      IF fn_vem_antes(v_cols(v_order(j)), v_cols(v_order(v_melhor))) THEN
+        v_melhor := j;
+      END IF;
+    END LOOP;
+    v_pos := v_order(i);
+    v_order(i) := v_order(v_melhor);
+    v_order(v_melhor) := v_pos;
+  END LOOP;
+
+  -- 9. Particao, clustering e annotations de tabela
+  FOR i IN 1 .. v_cols.COUNT LOOP
+    IF v_cols(i).column_name = 'DATA_REFERENCIA' AND v_cols(i).data_type = 'DATE' AND v_cols(i).not_null THEN
+      v_partition_dr := TRUE;
+    END IF;
+  END LOOP;
+  FOR i IN 1 .. v_cols.COUNT LOOP
+    IF v_cols(i).column_name = 'SEQUENCIA_CLIENTE' AND v_cols(i).not_null THEN
+      v_partition_sc := v_partition_dr;
+      v_clustering := 'SEQUENCIA_CLIENTE';
+    END IF;
+  END LOOP;
+  IF v_clustering IS NULL AND v_pk_columns IS NOT NULL THEN
+    v_clustering := TRIM(BOTH ',' FROM TRIM(REPLACE(', ' || v_pk_columns || ',', ', DATA_REFERENCIA,', ',')));
+    v_clustering := TRIM(BOTH ' ' FROM TRIM(BOTH ',' FROM v_clustering));
+  END IF;
+
+  FOR a IN (
+    SELECT UPPER(ANNOTATION_NAME) AS ANNOTATION_NAME, ANNOTATION_VALUE
+    FROM USER_ANNOTATIONS_USAGE
+    WHERE OBJECT_NAME = v_table_name AND OBJECT_TYPE = 'TABLE' AND COLUMN_NAME IS NULL
+      AND UPPER(ANNOTATION_NAME) <> 'TABLE_LOAD_MODE'
+    ORDER BY ANNOTATION_NAME
+  ) LOOP
+    v_annotations_table := v_annotations_table || '  ' || RPAD(fn_q(a.ANNOTATION_NAME), 16) ||
+      CASE WHEN a.ANNOTATION_VALUE IS NOT NULL THEN fn_literal(a.ANNOTATION_VALUE) END || ',' || c_nl;
+    IF a.ANNOTATION_NAME = 'TABLE_ORIGIN' THEN
+      v_has_origin := TRUE;
+    END IF;
+  END LOOP;
+  IF v_in_mapping AND NOT v_has_origin THEN
+    v_annotations_table := v_annotations_table || '  ' || RPAD('TABLE_ORIGIN', 16) || '''INGESTION'',' || c_nl;
+  END IF;
+  v_annotations_table := v_annotations_table || '  ' || RPAD('TABLE_LOAD_MODE', 16) || fn_literal(v_load_mode);
+  v_is_ingestion := fn_is_ingestion(v_table_name);
+
+  -- 10. Relatorio numerado
+  p_add('-- ============================================================================');
+  p_add('-- DDL otimizado de ' || v_table_name || ' gerado em ' ||
+    TO_CHAR(SYS_EXTRACT_UTC(SYSTIMESTAMP), 'YYYY-MM-DD HH24:MI:SS') || ' UTC');
+  p_add('-- Linhas: ' || v_qtd_linhas || '; modo de carga: ' || v_load_mode ||
+    '; origem ingestion: ' || CASE WHEN v_is_ingestion THEN 'sim' ELSE 'nao' END ||
+    '; folga: ' || v_slack_percent || '%');
+  p_add('-- Leia o relatorio antes de executar. O DROP so roda se as contagens forem iguais.');
+  p_add('-- ============================================================================');
+  FOR k IN 1 .. v_order.COUNT LOOP
+    v_pos := v_order(k);
+    p_add('-- ' || k || '. ' || v_cols(v_pos).column_name || ': ' || v_cols(v_pos).original_type ||
+      ' -> ' || v_cols(v_pos).new_type || CASE WHEN v_cols(v_pos).not_null THEN ' NOT NULL' END ||
+      '; nulos ' || v_cols(v_pos).qtd_nulos || ' (' || ROUND(100 * v_cols(v_pos).qtd_nulos / v_qtd_linhas, 2) || '%)' ||
+      CASE WHEN v_cols(v_pos).note IS NOT NULL THEN '; ' || v_cols(v_pos).note END ||
+      CASE WHEN v_cols(v_pos).check_text IS NOT NULL THEN '; CHECK gerado' END ||
+      CASE WHEN v_cols(v_pos).is_virtual THEN '; virtual, fora do INSERT' END ||
+      CASE WHEN v_cols(v_pos).identity_type IS NOT NULL THEN '; identidade ' || v_cols(v_pos).identity_type END);
+  END LOOP;
+  FOR r IN (SELECT INDEX_NAME FROM USER_INDEXES WHERE TABLE_NAME = v_table_name AND INDEX_TYPE LIKE 'FUNCTION-BASED%') LOOP
+    p_add('-- Aviso: indice baseado em funcao ' || r.INDEX_NAME || ' nao e recriado.');
+  END LOOP;
+  FOR r IN (SELECT TRIGGER_NAME FROM USER_TRIGGERS WHERE TABLE_NAME = v_table_name) LOOP
+    p_add('-- Aviso: trigger ' || r.TRIGGER_NAME || ' some com o DROP e nao e recriada.');
+  END LOOP;
+  SELECT COUNT(*) INTO v_valor FROM USER_PART_TABLES WHERE TABLE_NAME = v_table_name;
+  IF v_valor > 0 AND NOT v_partition_dr THEN
+    p_add('-- Aviso: a tabela atual e particionada e a nova nao (sem DATA_REFERENCIA NOT NULL).');
+  END IF;
+  p_add('');
+
+  -- 11. CREATE TABLE da tabela nova
+  p_add('-- 1. Tabela nova');
+  p_add('CREATE TABLE ' || v_table_new_q || ' (');
+  v_separador := '  ';
+  FOR k IN 1 .. v_order.COUNT LOOP
+    v_pos := v_order(k);
+    v_texto := v_separador || RPAD(v_cols(v_pos).quoted_name, 36) || ' ' || RPAD(v_cols(v_pos).new_type, 19);
+    IF v_cols(v_pos).is_virtual THEN
+      v_texto := v_texto || ' GENERATED ALWAYS AS (' || v_cols(v_pos).data_default || ') VIRTUAL';
+    ELSIF v_cols(v_pos).identity_type IS NOT NULL THEN
+      v_texto := v_texto || ' GENERATED BY DEFAULT AS IDENTITY';
+    ELSIF v_cols(v_pos).data_default IS NOT NULL AND UPPER(v_cols(v_pos).data_default) <> 'NULL' THEN
+      v_texto := v_texto || ' DEFAULT ' || v_cols(v_pos).data_default;
+    END IF;
+    IF v_cols(v_pos).not_null THEN
+      v_texto := v_texto || ' NOT NULL';
+    END IF;
+    IF v_cols(v_pos).annotations IS NOT NULL THEN
+      v_texto := v_texto || ' ANNOTATIONS (' || v_cols(v_pos).annotations || ')';
+    END IF;
+    p_add(RTRIM(v_texto));
+    v_separador := ', ';
+  END LOOP;
+  p_add(')');
+  p_add('SEGMENT CREATION DEFERRED');
+  p_add('ORGANIZATION HEAP');
+  p_add('TABLESPACE ' || c_tablespace_data);
+  p_add('PCTFREE ' || CASE WHEN v_load_mode = 'MERGE' THEN '10' ELSE '0' END);
+  p_add('INITRANS 1');
+  p_add('STORAGE (');
+  p_add('  BUFFER_POOL DEFAULT');
+  p_add('  FLASH_CACHE DEFAULT');
+  p_add('  CELL_FLASH_CACHE DEFAULT');
+  p_add(')');
+  p_add('NOLOGGING');
+  p_add('ROW STORE COMPRESS ADVANCED');
+  p_add('NO INMEMORY');
+  p_add('ANNOTATIONS (');
+  p_add(v_annotations_table);
+  p_add(')');
+  p_add('READ WRITE');
+  p_add('INDEXING ON');
+  IF v_partition_dr THEN
+    p_add('PARTITION BY RANGE (DATA_REFERENCIA) INTERVAL (NUMTOYMINTERVAL(1, ''MONTH''))');
+    IF v_partition_sc THEN
+      p_add('SUBPARTITION BY HASH (SEQUENCIA_CLIENTE) SUBPARTITIONS 16');
+    END IF;
+    p_add('(PARTITION ' || SUBSTR('P_' || v_table_name || '_DATA_REFERENCIA_LEGACY', 1, 128) ||
+      ' VALUES LESS THAN (DATE ''2000-01-01''))');
+  END IF;
+  IF v_clustering IS NOT NULL THEN
+    p_add('CLUSTERING BY LINEAR ORDER (');
+    p_add('  ' || v_clustering);
+    p_add(') YES ON LOAD YES ON DATA MOVEMENT WITHOUT MATERIALIZED ZONEMAP');
+  END IF;
+  p_add('NOCACHE');
+  p_add('RESULT_CACHE (MODE DEFAULT)');
+  p_add(CASE WHEN v_load_mode = 'MERGE' THEN 'NOPARALLEL' ELSE 'PARALLEL' END);
+  p_add('NOROWDEPENDENCIES');
+  p_add('DISABLE ROW MOVEMENT;');
+  p_add('');
+
+  -- 12. INSERT APPEND com as colunas na ordem nova, sem as virtuais
+  v_separador := '  ';
+  FOR k IN 1 .. v_order.COUNT LOOP
+    v_pos := v_order(k);
+    IF NOT v_cols(v_pos).is_virtual THEN
+      v_lista_colunas := v_lista_colunas || v_separador || v_cols(v_pos).quoted_name || c_nl;
+      v_separador := ', ';
+    END IF;
+  END LOOP;
+  v_lista_colunas := RTRIM(v_lista_colunas, c_nl);
+  p_add('-- 2. Copia dos dados em modo direto e paralelo');
+  p_add('INSERT /*+ APPEND ENABLE_PARALLEL_DML PARALLEL(' || v_table_new_q || ') */ INTO ' || v_table_new_q || ' (');
+  p_add(v_lista_colunas);
+  p_add(')');
+  p_add('SELECT /*+ PARALLEL */');
+  p_add(v_lista_colunas);
+  p_add('FROM ' || v_table_q || ';');
+  p_add('');
+  p_add('COMMIT;');
+  p_add('');
+
+  -- 13. Conferencia, remocao das FKs filhas e DROP protegido
+  p_add('-- 3. Conferencia da contagem; so com contagens iguais remove as FKs filhas e a tabela antiga');
+  p_add('DECLARE');
+  p_add('  v_qtd_antiga NUMBER;');
+  p_add('  v_qtd_nova   NUMBER;');
+  p_add('BEGIN');
+  p_add('  SELECT /*+ PARALLEL */ COUNT(*) INTO v_qtd_antiga FROM ' || v_table_q || ';');
+  p_add('  SELECT /*+ PARALLEL */ COUNT(*) INTO v_qtd_nova FROM ' || v_table_new_q || ';');
+  p_add('  IF v_qtd_antiga <> v_qtd_nova THEN');
+  p_add('    RAISE_APPLICATION_ERROR(-20003, ''Contagens diferentes: '' || v_qtd_antiga || '' x '' || v_qtd_nova);');
+  p_add('  END IF;');
+  FOR r IN (
+    SELECT c.TABLE_NAME, c.CONSTRAINT_NAME
+    FROM USER_CONSTRAINTS c
+    JOIN USER_CONSTRAINTS p ON p.CONSTRAINT_NAME = c.R_CONSTRAINT_NAME
+    WHERE c.CONSTRAINT_TYPE = 'R' AND p.TABLE_NAME = v_table_name AND c.TABLE_NAME <> v_table_name
+    ORDER BY c.TABLE_NAME, c.CONSTRAINT_NAME
+  ) LOOP
+    p_add('  EXECUTE IMMEDIATE ''ALTER TABLE ' || fn_q(r.TABLE_NAME) || ' DROP CONSTRAINT ' || fn_q(r.CONSTRAINT_NAME) || ''';');
+  END LOOP;
+  p_add('  EXECUTE IMMEDIATE ''DROP TABLE ' || v_table_q || ''';');
+  p_add('END;');
+  p_add('/');
+  p_add('');
+
+  -- 14. RENAME e identidade de volta ao tipo original
+  p_add('-- 4. Troca de nome');
+  p_add('ALTER TABLE ' || v_table_new_q || ' RENAME TO ' || v_table_q || ';');
+  FOR i IN 1 .. v_cols.COUNT LOOP
+    IF v_cols(i).identity_type IS NOT NULL THEN
+      p_add('ALTER TABLE ' || v_table_q || ' MODIFY (' || v_cols(i).quoted_name || ' GENERATED ' ||
+        v_cols(i).identity_type || ' AS IDENTITY (START WITH LIMIT VALUE));');
+    END IF;
+  END LOOP;
+  p_add('');
+
+  -- 15. Indices: PK, UK, FK sem cobertura e demais
+  p_add('-- 5. Indices');
+  FOR r IN (
+    SELECT CONSTRAINT_NAME, CONSTRAINT_TYPE
+    FROM USER_CONSTRAINTS
+    WHERE TABLE_NAME = v_table_name AND CONSTRAINT_TYPE IN ('P', 'U')
+    ORDER BY DECODE(CONSTRAINT_TYPE, 'P', 1, 2), CONSTRAINT_NAME
+  ) LOOP
+    v_texto := fn_cons_columns(r.CONSTRAINT_NAME);
+    p_add('CREATE UNIQUE INDEX ' || fn_q(r.CONSTRAINT_NAME) || ' ON ' || v_table_q || ' (' || v_texto || ')' ||
+      fn_locality(v_texto, TRUE) || fn_index_attributes(v_texto) || ';');
+  END LOOP;
+  FOR r IN (
+    SELECT CONSTRAINT_NAME
+    FROM USER_CONSTRAINTS
+    WHERE TABLE_NAME = v_table_name AND CONSTRAINT_TYPE = 'R'
+    ORDER BY CONSTRAINT_NAME
+  ) LOOP
+    v_texto := fn_cons_columns(r.CONSTRAINT_NAME);
+    -- Coberta quando alguma chave unica ou indice atual comeca pelas mesmas colunas
+    v_valor := 0;
+    FOR x IN (SELECT INDEX_NAME FROM USER_INDEXES WHERE TABLE_NAME = v_table_name AND INDEX_TYPE IN ('NORMAL', 'BITMAP')) LOOP
+      IF SUBSTR(fn_ind_columns(x.INDEX_NAME, FALSE) || ',', 1, LENGTH(v_texto) + 1) = v_texto || ',' THEN
+        v_valor := v_valor + 1;
+      END IF;
+    END LOOP;
+    IF v_valor = 0 THEN
+      p_add('CREATE INDEX ' || fn_q(r.CONSTRAINT_NAME) || ' ON ' || v_table_q || ' (' || v_texto || ')' ||
+        fn_locality(v_texto, FALSE) || fn_index_attributes(v_texto) || ';');
+    END IF;
+  END LOOP;
+  FOR r IN (
+    SELECT x.INDEX_NAME, x.UNIQUENESS, x.INDEX_TYPE
+    FROM USER_INDEXES x
+    WHERE x.TABLE_NAME = v_table_name
+      AND x.INDEX_TYPE IN ('NORMAL', 'BITMAP')
+      AND NOT EXISTS (
+        SELECT 1 FROM USER_CONSTRAINTS k
+        WHERE k.TABLE_NAME = v_table_name AND k.CONSTRAINT_TYPE IN ('P', 'U')
+          AND (k.INDEX_NAME = x.INDEX_NAME OR k.CONSTRAINT_NAME = x.INDEX_NAME)
+      )
+    ORDER BY x.INDEX_NAME
+  ) LOOP
+    v_texto := fn_ind_columns(r.INDEX_NAME, TRUE);
+    p_add('CREATE ' || CASE WHEN r.UNIQUENESS = 'UNIQUE' THEN 'UNIQUE ' END ||
+      CASE WHEN r.INDEX_TYPE = 'BITMAP' THEN 'BITMAP ' END || 'INDEX ' || fn_q(r.INDEX_NAME) ||
+      ' ON ' || v_table_q || ' (' || v_texto || ')' ||
+      fn_locality(v_texto, r.UNIQUENESS = 'UNIQUE') ||
+      fn_index_attributes(v_texto) || ';');
+  END LOOP;
+  p_add('');
+
+  -- 16. Constraints: PK e UK com USING INDEX, FKs e CHECKs
+  p_add('-- 6. Constraints');
+  FOR r IN (
+    SELECT CONSTRAINT_NAME, CONSTRAINT_TYPE
+    FROM USER_CONSTRAINTS
+    WHERE TABLE_NAME = v_table_name AND CONSTRAINT_TYPE IN ('P', 'U')
+    ORDER BY DECODE(CONSTRAINT_TYPE, 'P', 1, 2), CONSTRAINT_NAME
+  ) LOOP
+    p_add('ALTER TABLE ' || v_table_q || ' ADD CONSTRAINT ' || fn_q(r.CONSTRAINT_NAME) ||
+      CASE WHEN r.CONSTRAINT_TYPE = 'P' THEN ' PRIMARY KEY (' ELSE ' UNIQUE (' END ||
+      fn_cons_columns(r.CONSTRAINT_NAME) || ')' || CASE WHEN v_is_ingestion THEN ' RELY' END ||
+      ' USING INDEX ' || fn_q(r.CONSTRAINT_NAME) || ' ENABLE VALIDATE;');
+  END LOOP;
+  FOR r IN (
+    SELECT c.CONSTRAINT_NAME, c.R_CONSTRAINT_NAME, p.TABLE_NAME AS PARENT_TABLE,
+           c.RELY, c.STATUS, c.VALIDATED, c.DELETE_RULE, p.RELY AS PARENT_RELY
+    FROM USER_CONSTRAINTS c
+    JOIN USER_CONSTRAINTS p ON p.CONSTRAINT_NAME = c.R_CONSTRAINT_NAME
+    WHERE c.TABLE_NAME = v_table_name AND c.CONSTRAINT_TYPE = 'R'
+    ORDER BY c.CONSTRAINT_NAME
+  ) LOOP
+    -- FK RELY exige chave pai RELY (ORA-25158)
+    IF fn_fk_state(v_table_name, r.PARENT_TABLE, r.RELY, r.STATUS, r.VALIDATED, r.DELETE_RULE) LIKE '% RELY %'
+       AND NVL(r.PARENT_RELY, 'NORELY') <> 'RELY' AND r.PARENT_TABLE <> v_table_name THEN
+      p_add('ALTER TABLE ' || fn_q(r.PARENT_TABLE) || ' MODIFY CONSTRAINT ' || fn_q(r.R_CONSTRAINT_NAME) || ' RELY;');
+    END IF;
+    p_add('ALTER TABLE ' || v_table_q || ' ADD CONSTRAINT ' || fn_q(r.CONSTRAINT_NAME) ||
+      ' FOREIGN KEY (' || fn_cons_columns(r.CONSTRAINT_NAME) || ') REFERENCES ' || fn_q(r.PARENT_TABLE) ||
+      ' (' || fn_cons_columns(r.R_CONSTRAINT_NAME) || ')' ||
+      fn_fk_state(v_table_name, r.PARENT_TABLE, r.RELY, r.STATUS, r.VALIDATED, r.DELETE_RULE) || ';');
+  END LOOP;
+  FOR r IN (
+    SELECT CONSTRAINT_NAME, SEARCH_CONDITION_VC, STATUS, VALIDATED
+    FROM USER_CONSTRAINTS
+    WHERE TABLE_NAME = v_table_name AND CONSTRAINT_TYPE = 'C'
+      AND NOT (GENERATED = 'GENERATED NAME' AND SEARCH_CONDITION_VC LIKE '% IS NOT NULL')
+    ORDER BY CONSTRAINT_NAME
+  ) LOOP
+    p_add('ALTER TABLE ' || v_table_q || ' ADD CONSTRAINT ' || fn_q(r.CONSTRAINT_NAME) ||
+      ' CHECK (' || r.SEARCH_CONDITION_VC || ')' ||
+      CASE WHEN r.STATUS = 'ENABLED' THEN ' ENABLE' ELSE ' DISABLE' END ||
+      CASE WHEN r.VALIDATED = 'VALIDATED' THEN ' VALIDATE' ELSE ' NOVALIDATE' END || ';');
+  END LOOP;
+  FOR k IN 1 .. v_order.COUNT LOOP
+    v_pos := v_order(k);
+    IF v_cols(v_pos).check_text IS NOT NULL THEN
+      p_add('ALTER TABLE ' || v_table_q || ' ADD CONSTRAINT ' || fn_q(v_cols(v_pos).check_name) ||
+        ' CHECK (' || v_cols(v_pos).check_text || ') ENABLE VALIDATE;');
+    END IF;
+  END LOOP;
+  p_add('');
+
+  -- 17. FKs de outras tabelas que apontavam para a tabela
+  p_add('-- 7. FKs das tabelas filhas');
+  FOR r IN (
+    SELECT c.TABLE_NAME, c.CONSTRAINT_NAME, c.R_CONSTRAINT_NAME, c.RELY, c.STATUS, c.VALIDATED, c.DELETE_RULE
+    FROM USER_CONSTRAINTS c
+    JOIN USER_CONSTRAINTS p ON p.CONSTRAINT_NAME = c.R_CONSTRAINT_NAME
+    WHERE c.CONSTRAINT_TYPE = 'R' AND p.TABLE_NAME = v_table_name AND c.TABLE_NAME <> v_table_name
+    ORDER BY c.TABLE_NAME, c.CONSTRAINT_NAME
+  ) LOOP
+    p_add('ALTER TABLE ' || fn_q(r.TABLE_NAME) || ' ADD CONSTRAINT ' || fn_q(r.CONSTRAINT_NAME) ||
+      ' FOREIGN KEY (' || fn_cons_columns(r.CONSTRAINT_NAME) || ') REFERENCES ' || v_table_q ||
+      ' (' || fn_cons_columns(r.R_CONSTRAINT_NAME) || ')' ||
+      fn_fk_state(r.TABLE_NAME, v_table_name, r.RELY, r.STATUS, r.VALIDATED, r.DELETE_RULE) || ';');
+  END LOOP;
+  p_add('');
+
+  -- 18. Comentarios, grants, indices sem paralelismo e estatisticas
+  p_add('-- 8. Comentarios e grants');
+  FOR r IN (SELECT COMMENTS FROM USER_TAB_COMMENTS WHERE TABLE_NAME = v_table_name AND COMMENTS IS NOT NULL) LOOP
+    p_add('COMMENT ON TABLE ' || v_table_q || ' IS ' || fn_literal(r.COMMENTS) || ';');
+  END LOOP;
+  FOR r IN (SELECT COLUMN_NAME, COMMENTS FROM USER_COL_COMMENTS WHERE TABLE_NAME = v_table_name AND COMMENTS IS NOT NULL ORDER BY COLUMN_NAME) LOOP
+    p_add('COMMENT ON COLUMN ' || v_table_q || '.' || fn_q(r.COLUMN_NAME) || ' IS ' || fn_literal(r.COMMENTS) || ';');
+  END LOOP;
+  FOR r IN (
+    SELECT GRANTEE, PRIVILEGE, GRANTABLE
+    FROM USER_TAB_PRIVS
+    WHERE TABLE_NAME = v_table_name AND GRANTOR = USER AND TYPE = 'TABLE'
+    ORDER BY GRANTEE, PRIVILEGE
+  ) LOOP
+    p_add('GRANT ' || r.PRIVILEGE || ' ON ' || v_table_q || ' TO ' || fn_q(r.GRANTEE) ||
+      CASE WHEN r.GRANTABLE = 'YES' THEN ' WITH GRANT OPTION' END || ';');
+  END LOOP;
+  p_add('');
+  p_add('-- 9. Indices sem paralelismo depois da criacao; estatisticas da tabela nova');
+  p_add('BEGIN');
+  p_add('  FOR r IN (SELECT INDEX_NAME FROM USER_INDEXES WHERE TABLE_NAME = ''' || v_table_name || ''' AND INDEX_TYPE IN (''NORMAL'', ''BITMAP'')) LOOP');
+  p_add('    EXECUTE IMMEDIATE ''ALTER INDEX "'' || r.INDEX_NAME || ''" NOPARALLEL'';');
+  p_add('  END LOOP;');
+  IF v_partition_dr THEN
+    p_add('  DBMS_STATS.SET_TABLE_PREFS(ownname => USER, tabname => ''' || v_table_name || ''', pname => ''INCREMENTAL'', pvalue => ''TRUE'');');
+  END IF;
+  p_add('  DBMS_STATS.GATHER_TABLE_STATS(ownname => USER, tabname => ''' || v_table_name ||
+    ''', estimate_percent => DBMS_STATS.AUTO_SAMPLE_SIZE, granularity => ''AUTO'', cascade => TRUE, degree => DBMS_STATS.AUTO_DEGREE);');
+  p_add('END;');
+  p_add('/');
+
+  -- 19. Saida linha a linha
+  v_pos := 1;
+  LOOP
+    v_fim := DBMS_LOB.INSTR(v_script, c_nl, v_pos);
+    EXIT WHEN v_fim = 0 OR v_fim IS NULL;
+    DBMS_OUTPUT.PUT_LINE(DBMS_LOB.SUBSTR(v_script, v_fim - v_pos, v_pos));
+    v_pos := v_fim + 1;
+  END LOOP;
+  DBMS_LOB.FREETEMPORARY(v_script);
+  DBMS_LOB.FREETEMPORARY(v_scan_sql);
+END;
