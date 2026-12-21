@@ -43,11 +43,12 @@
 #' `SEQUENCIA_CLIENTE NOT NULL`, subpartição `HASH` em 16. `CLUSTERING` por
 #' `SEQUENCIA_CLIENTE` ou, sem ela, pelas colunas da PK fora `DATA_REFERENCIA`.
 #' Annotations de tabela atuais são copiadas; `TABLE_LOAD_MODE` recebe `APPEND` ou
-#' `MERGE`; tabela presente em `DI_INGEST_MAPPING` recebe `TABLE_ORIGIN 'INGESTION'`.
+#' `MERGE`; tabela presente em `DI_INGEST_MAPPING` sem as annotations recebe
+#' `TABLE_ORIGIN 'INGESTION'` e `TABLE_ROLE 'DBC'`.
 #'
 #' Chaves: índices e constraints atuais são recriados com os mesmos nomes. FK sem índice
-#' que a cubra ganha índice com o nome da FK. FK entre duas tabelas de origem ingestion
-#' (`DI_INGEST_MAPPING` ou annotation `TABLE_ORIGIN 'INGESTION'`) vira
+#' que a cubra ganha índice com o nome da FK. FK entre duas tabelas
+#' DBC (`DI_INGEST_MAPPING` ou annotation `TABLE_ROLE 'DBC'`) vira
 #' `RELY DISABLE NOVALIDATE`; as demais mantêm o estado atual. FKs de outras tabelas do
 #' schema que apontam para a tabela são removidas no bloco do `DROP` e recriadas no fim.
 #'
@@ -158,6 +159,7 @@ DECLARE
   v_is_ingestion                       BOOLEAN;
   v_in_mapping                         BOOLEAN;
   v_has_origin                         BOOLEAN := FALSE;
+  v_has_role                           BOOLEAN := FALSE;
   v_partition_dr                       BOOLEAN := FALSE;
   v_partition_sc                       BOOLEAN := FALSE;
   v_clustering                         VARCHAR2(4000);
@@ -220,7 +222,7 @@ DECLARE
     RETURN v_resultado;
   END;
 
-  -- Tabela de origem ingestion: listada em DI_INGEST_MAPPING ou com annotation TABLE_ORIGIN
+  -- Tabela DBC trazida pelo ingestion: listada em DI_INGEST_MAPPING ou com annotation TABLE_ROLE 'DBC'
   FUNCTION fn_in_mapping(p_table IN VARCHAR2) RETURN BOOLEAN IS
     v_qtd NUMBER;
   BEGIN
@@ -241,8 +243,8 @@ DECLARE
     WHERE OBJECT_NAME = p_table
       AND OBJECT_TYPE = 'TABLE'
       AND COLUMN_NAME IS NULL
-      AND UPPER(ANNOTATION_NAME) = 'TABLE_ORIGIN'
-      AND UPPER(ANNOTATION_VALUE) = 'INGESTION';
+      AND UPPER(ANNOTATION_NAME) = 'TABLE_ROLE'
+      AND UPPER(ANNOTATION_VALUE) = 'DBC';
     RETURN v_qtd > 0 OR fn_in_mapping(p_table);
   END;
 
@@ -611,9 +613,15 @@ BEGIN
     IF a.ANNOTATION_NAME = 'TABLE_ORIGIN' THEN
       v_has_origin := TRUE;
     END IF;
+    IF a.ANNOTATION_NAME = 'TABLE_ROLE' THEN
+      v_has_role := TRUE;
+    END IF;
   END LOOP;
   IF v_in_mapping AND NOT v_has_origin THEN
     v_annotations_table := v_annotations_table || '  ' || RPAD('TABLE_ORIGIN', 16) || '''INGESTION'',' || c_nl;
+  END IF;
+  IF v_in_mapping AND NOT v_has_role THEN
+    v_annotations_table := v_annotations_table || '  ' || RPAD('TABLE_ROLE', 16) || '''DBC'',' || c_nl;
   END IF;
   v_annotations_table := v_annotations_table || '  ' || RPAD('TABLE_LOAD_MODE', 16) || fn_literal(v_load_mode);
   v_is_ingestion := fn_is_ingestion(v_table_name);
@@ -623,7 +631,7 @@ BEGIN
   p_add('-- DDL otimizado de ' || v_table_name || ' gerado em ' ||
     TO_CHAR(SYS_EXTRACT_UTC(SYSTIMESTAMP), 'YYYY-MM-DD HH24:MI:SS') || ' UTC');
   p_add('-- Linhas: ' || v_qtd_linhas || '; modo de carga: ' || v_load_mode ||
-    '; origem ingestion: ' || CASE WHEN v_is_ingestion THEN 'sim' ELSE 'nao' END ||
+    '; tabela DBC: ' || CASE WHEN v_is_ingestion THEN 'sim' ELSE 'nao' END ||
     '; folga: ' || v_slack_percent || '%');
   p_add('-- Leia o relatorio antes de executar. O DROP so roda se as contagens forem iguais.');
   p_add('-- ============================================================================');
